@@ -239,7 +239,11 @@ async function test(db) {
     await api('edit-cup', edit, 400)
     await api('invite', { id: 2, players: 'Student' }, 400)
     await api('enter', { id: 2, slots: [] }, 400)
+    const before = await api('tournament-budget')
+    assert.equal(before.remaining, 500)
+    assert.equal(before.created, 2)
     await api('start', { id: 2 })
+    await api('start', { id: 2 }, 400)
     token = student
     let event
     for (let i = 0; i < 100; i++) {
@@ -320,6 +324,9 @@ async function test(db) {
     assert.equal(paid.premium, true)
     const stats = await api('admin-dashboard')
     assert.equal(stats.metrics.guests, 50)
+    assert.equal(stats.metrics.tournamentSimulations, event.games.length)
+    assert.equal(stats.metrics.reserved, 0)
+    assert.equal((await api('tournament-budget')).robots, 128)
     assert.equal(stats.metrics.education, 2000)
     assert.equal(stats.metrics.donations, 200)
     assert(stats.alerts.some(a => a.category === 'Capacity'))
@@ -331,6 +338,7 @@ async function test(db) {
     await api('redeem', { key: 'fake' }, 400)
     assert.equal((await api('redeem', { key })).premium, true)
     await api('redeem', { key }, 400)
+    assert.equal((await api('tournament-budget')).robots, 32)
     await api('create-cup', cup)
     const year = 365 * 86400000
     assert.equal((await api('me')).educationUntil, paid.educationUntil)
@@ -361,13 +369,19 @@ async function test(db) {
     await api('register', { ...profile, name: 'NoSeat', schoolKey: key }, 400)
     token = (await api('register', { ...profile, name: 'NoSeat' })).token
     await api('redeem', { key }, 400)
+    await api('register', { ...profile, name: 'FifthPlayer' })
+    await api('register', { ...profile, name: 'SixthPlayer' }, 429)
+    for (let i = 0; i < 10; i++)
+        await api('login', { name: i % 2 ? 'NoSeat@example.com' : 'noseat', password: 'bad' }, 401)
+    await api('login', { name: 'NoSeat', password: profile.password }, 429)
+    await api('login', { name: 'FifthPlayer', password: profile.password })
     console.log(
         'Tournament access, ownership, invitation, education payment and seat limits passed',
     )
     console.log('Account, watch count, slot limits, version access and persistent support passed')
 }
 async function main() {
-    const db = await require('../postgres-store.cjs').openPostgres()
+    const db = await require('../db/connection.cjs').openPostgres()
     const server = await require('../local-server.cjs')(db, null, null, async (email, code) => {
         assert.equal(email, 'teacher@example.edu')
         schoolCode = code

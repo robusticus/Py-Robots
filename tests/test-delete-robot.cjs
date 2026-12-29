@@ -1,7 +1,7 @@
 // Verify replay cleanup and preserve the identities of robots shifted into lower slots.
 async function runTests() {
     const assert = require('node:assert/strict')
-    const { openPostgres } = require('../postgres-store.cjs')
+    const { openPostgres } = require('../db/connection.cjs')
     const db = await openPostgres()
     const get = async (sql, ...args) => await db.prepare(sql).get(...args)
     const run = async (sql, ...args) => await db.prepare(sql).run(...args)

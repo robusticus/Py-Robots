@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict')
 const { test } = require('node:test')
 const pg = require('pg')
-const { openPostgres } = require('../postgres-store.cjs')
+const { openPostgres } = require('../db/connection.cjs')
 
 test(
     'overlapping PostgreSQL requests keep separate transaction clients',

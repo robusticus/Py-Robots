@@ -6,7 +6,7 @@ const groups = {
         'users sessions eula_acceptances account_actions account_email_history account_email_changes password_alerts',
     'Garage and models': 'robot_registry published_robots robot_models model_reports',
     'Arena and agents':
-        'arena_matches arena_comments agent_runs agent_notes agent_keys agent_usage',
+        'arena_matches arena_comments agent_runs agent_notes agent_keys agent_usage resource_usage',
     Tournaments: 'cups entries invites results unfinished cup_errors',
     'Support and education': 'schools seats sandbox_orders support_events',
     Operations: 'admin_alerts deletion_cleanup schema_migrations',

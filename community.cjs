@@ -3,7 +3,19 @@ const repository = require('./db/repositories/community.cjs')
 const { randomBytes } = require('node:crypto')
 const maintenance = require('./replay-maintenance.cjs')
 const { gzipSync, gunzipSync } = require('node:zlib')
-const { tournament } = require('./runner.cjs')
+const { tournament, runMatch } = require('./runner.cjs')
+const resources = require('./db/repositories/resource-usage.cjs')
+const limits = require('./limits.cjs').tournaments
+const queue = require('./simulation-queue.cjs')
+function budget(host) {
+    const tier = host.organizer ? limits.education : limits.premium
+    return { ...tier, remaining: Math.max(0, tier.simulations - host.used),
+        active: host.open_count, created: host.created }
+}
+// Double elimination can require a second final. Each series plays all games.
+function capacity(tier, rounds) {
+    return Math.min(tier.robots, Math.floor((tier.simulations / rounds + 1) / 2))
+}
 
 module.exports = async function community(db, runTournament = tournament, schoolDelivery) {
     const education = require('./education.cjs')(db, schoolDelivery)
@@ -13,6 +25,8 @@ module.exports = async function community(db, runTournament = tournament, school
         return { ...base, customModel: approvedModel || null }
     }
     await maintenance.migrate(db)
+    await resources.recover(db)
+    await resources.prune(db)
     async function publishedSlots(name) {
         return (await repository.publishedSlots(db, name)).map((r) => r.slot)
     }
@@ -60,21 +74,19 @@ module.exports = async function community(db, runTournament = tournament, school
         const rows = await repository.leaderboard(db, query, offset)
         return { items: rows.slice(0, 50), next: rows.length > 50 ? offset + 50 : null }
     }
-    let running = null
+    const running = new Set()
     const closed = async (c) =>
-        running === c.id || (await completed(c.id)) || (c.runAt !== null && c.runAt <= Date.now())
+        running.has(c.id) || (await completed(c.id)) || (c.runAt !== null && c.runAt <= Date.now())
     async function completed(id) {
         return !!(await repository.hasResults(db, id))
     }
     async function robotIsRunning(owner, slot) {
-        return running !== null && Boolean(await repository.enteredRobot(db, running, owner, slot))
+        for (const id of running) if (await repository.enteredRobot(db, id, owner, slot)) return true
+        return false
     }
-    async function start(id) {
-        running = id
-
+    async function start(id, owner, day) {
+        running.add(id)
         try {
-            await repository.clearError(db, id)
-            await repository.markRunning(db, id)
             const robots = (await repository.entrants(db, id)).map((r) => ({
                 ...JSON.parse(r.snapshot),
                 member: r.member,
@@ -130,15 +142,22 @@ module.exports = async function community(db, runTournament = tournament, school
                     }
                 },
                 seriesRounds,
+                (players, stage, losses) => runMatch(players, {
+                    stage, losses, lane: 'tournament', owner: 'cup:' + id,
+                    reserve: () => resources.play(db, owner, day),
+                }),
             )
         } catch (err) {
             await maintenance.discard(await repository.clearRounds(db, id))
             await repository.recordError(db, id, err.message)
         } finally {
             try {
-                await repository.markFinished(db, id)
+                await db.transaction(async () => {
+                    await resources.release(db, owner, day)
+                    await repository.markFinished(db, id)
+                })
             } finally {
-                running = null
+                running.delete(id)
             }
         }
     }
@@ -154,9 +173,9 @@ module.exports = async function community(db, runTournament = tournament, school
         ).map((c) => ({
             ...c,
             rounds: c.series_rounds,
-            running: running === c.id,
+            running: running.has(c.id),
             closed:
-                running === c.id ||
+                running.has(c.id) ||
                 !!c.games?.length ||
                 (c.runAt !== null && c.runAt <= Date.now()),
             games: c.games || [],
@@ -201,8 +220,8 @@ module.exports = async function community(db, runTournament = tournament, school
         const items = rows.slice(0, 24).map(({ latest, ...c }) => ({
             ...c,
             rounds: c.series_rounds,
-            running: running === c.id,
-            closed: running === c.id || c.gameCount > 0 || (c.runAt !== null && c.runAt <= now),
+            running: running.has(c.id),
+            closed: running.has(c.id) || c.gameCount > 0 || (c.runAt !== null && c.runAt <= now),
             games: latest ? [JSON.parse(latest)] : [],
             entries: [],
             invited: [],
@@ -218,13 +237,33 @@ module.exports = async function community(db, runTournament = tournament, school
                 'api/delete-cup',
                 'api/invite',
                 'api/enter',
+                'api/start',
             ].includes(file)
         ) {
-            const response = await db.transaction(async () => {
-                if (file !== 'api/create-cup') await repository.lockTournament(db, input.id)
-                return dispatch(file, name, input, profile, (...args) => args)
-            })
-            return send(...response)
+            let release
+            try {
+                const response = await db.transaction(async () => {
+                    if (file !== 'api/create-cup') await repository.lockTournament(db, input.id)
+                    const result = await dispatch(file, name, input, profile, (...args) => args)
+                    if (file === 'api/start' && result[0] === 200) {
+                        release = queue.admitBracket('cup:' + result[1].id)
+                        if (!release) throw Error('Tournament queue busy')
+                    }
+                    return result
+                })
+                if (release) {
+                    start(response[1].id, name, response[1].day)
+                        .finally(release)
+                        .catch(error => console.error('Tournament cleanup failed', error.message))
+                    return send(200, { ok: true })
+                }
+                return send(...response)
+            } catch (error) {
+                release?.()
+                if (error.message === 'Tournament queue busy')
+                    return send(503, { error: 'Tournament queue busy. Try again shortly.' })
+                throw error
+            }
         }
         return dispatch(file, name, input, profile, send)
     }
@@ -247,7 +286,8 @@ module.exports = async function community(db, runTournament = tournament, school
                 ),
             )
         }
-        const account = ['api/start', 'api/delete-cup'].includes(file) ? {} : await profile(name)
+        if (file === 'api/tournament-budget') return send(200, budget(await resources.host(db, name)))
+        const account = file === 'api/delete-cup' ? {} : await profile(name)
         const { school } = account
         if (
             [
@@ -325,6 +365,8 @@ module.exports = async function community(db, runTournament = tournament, school
                     return fail('Choose a tournament name, visibility and limit from 1 to 4.')
             } else if (!(await repository.ownsPrivateCup(db, id, name)))
                 return fail('Only the host can invite players.', 403)
+            if (String(input.players || '').trim().split(/[\s,]+/).length > 128)
+                return fail('Invite at most 128 players at a time.')
             const members = []
             if (file === 'api/invite' || visibility === 'private') {
                 for (const entry of String(input.players || '')
@@ -335,7 +377,12 @@ module.exports = async function community(db, runTournament = tournament, school
                     members.push(player.name)
                 }
             }
-            if (file === 'api/create-cup')
+            if (file === 'api/create-cup') {
+                await resources.lockHost(db, name)
+                const tier = budget(await resources.host(db, name))
+                if (tier.active >= tier.open) return fail('Open tournament limit reached.', 429)
+                if (!await resources.claim(db, name, 'created_cups', tier.creates))
+                    return fail('Daily tournament creation limit reached.', 429)
                 id = (
                     await repository.createCup(
                         db,
@@ -347,7 +394,11 @@ module.exports = async function community(db, runTournament = tournament, school
                         rounds,
                     )
                 ).lastInsertRowid
+            }
             if (current && file === 'api/edit-cup') {
+                const tier = budget(await resources.host(db, name))
+                if ((await visible(name, [id]))[0].entries.length > capacity(tier, rounds))
+                    return fail('Too many entries for this series length.')
                 await repository.updateCup(db, title.trim(), visibility, cap, runAt, rounds, id)
                 if (visibility === 'public') await repository.clearInvites(db, id)
             }
@@ -372,13 +423,20 @@ module.exports = async function community(db, runTournament = tournament, school
                 if (!cup.closed) return fail('Registration must close before running.')
                 if (cup.running || (await completed(cup.id)))
                     return fail('Tournament already started or completed.')
-                if (running !== null)
-                    return fail('Another tournament is running. Try again shortly.')
+                if (!account.premium) return fail('Premium is required to run tournaments.', 403)
                 if (cup.entries.length < 2) return fail('At least two robots must be entered.')
-                start(cup.id).catch((error) =>
-                    console.error('Tournament cleanup failed', error.message),
-                )
-                return send(200, { ok: true })
+                await resources.lockHost(db, name)
+                const host = await resources.host(db, name)
+                if (host.busy) return fail('You already have a tournament running.')
+                const tier = budget(host)
+                if (cup.entries.length > capacity(tier, cup.rounds)) return fail('Tournament exceeds the host limit.')
+                const maximum = (2 * cup.entries.length - 1) * cup.rounds
+                const day = resources.day()
+                if (!await resources.claim(db, name, 'held', tier.simulations, maximum, day))
+                    return fail('Insufficient tournament simulations today. Try again after midnight UTC.', 429)
+                await repository.clearError(db, cup.id)
+                await repository.markRunning(db, cup.id)
+                return send(200, { day, id: cup.id })
             }
             if (cup.closed) return fail('Registration closed.')
             const slots = input.slots
@@ -393,6 +451,10 @@ module.exports = async function community(db, runTournament = tournament, school
                 return fail('Limit each robot to 12,000 characters.')
             if (slots.some((i) => account.garage[i].review && !account.garage[i].approvedModel))
                 return fail('Model approval is required before tournament entry.')
+            const tier = budget(await resources.host(db, cup.host))
+            const others = cup.entries.filter(entry => entry.member !== name).length
+            if (slots.length && others + slots.length > capacity(tier, cup.rounds))
+                return fail('Tournament entry capacity reached.')
             await repository.withdraw(db, cup.id, name)
             for (const i of slots) {
                 const bot = publicBot(account.garage[i])

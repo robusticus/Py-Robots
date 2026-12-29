@@ -37,7 +37,7 @@ test('production Resend sends unprefixed education mail through the fixed API en
 })
 
 test('only matching, signed, paid Stripe sessions can grant access once', async t => {
-    const db = await require('../postgres-store.cjs').openPostgres()
+    const db = await require('../db/connection.cjs').openPostgres()
     t.after(() => db.close())
     const send = (status, data) => ({ status, data })
     const prod = settings(live, true)

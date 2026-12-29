@@ -30,6 +30,21 @@ module.exports = function operations(db) {
                 '10 rejected requests from network ' + client.slice(-10) + ' in one minute',
             )
     }
+    const limits = require('./limits.cjs').alerts
+    const queue = require('./simulation-queue.cjs')
+    const mail = require('node:diagnostics_channel').channel('pyrobots.mail')
+    const deliveries = []
+    function onMail() {
+        const now = Date.now()
+        while (deliveries.length && deliveries[0] <= now - 60000) deliveries.shift()
+        deliveries.push(now)
+        if (deliveries.length >= limits.mailPerMinute) {
+            deliveries.shift()
+            alert('Possible abuse', 'High outbound application email volume')
+        }
+    }
+    mail.subscribe(onMail)
+    let hotSince = null
     let previous = os.cpus()
     function sample() {
         const current = os.cpus()
@@ -43,9 +58,14 @@ module.exports = function operations(db) {
         const memory = Math.round(100 * (1 - os.freemem() / os.totalmem()))
         const stat = fs.statfsSync(process.env.PYROBOTS_DATA || __dirname)
         const disk = Math.round(100 * (1 - stat.bavail / stat.blocks))
-        if (cpu >= 90) alert('Resource', 'Host CPU at least 90%')
-        if (memory >= 90) alert('Resource', 'Host memory at least 90%')
-        if (disk >= 85) alert('Resource', 'Host disk at least 85% full')
+        if (cpu >= limits.cpu) {
+            hotSince ??= Date.now()
+            if (Date.now() - hotSince >= 300000) alert('Resource', 'High host CPU for five minutes')
+        } else hotSince = null
+        if (memory >= limits.memory) alert('Resource', 'Host memory at least ' + limits.memory + '%')
+        if (disk >= limits.disk) alert('Resource', 'Host disk at least ' + limits.disk + '% full')
+        const { waiting, capacity } = queue.stats()
+        if (waiting * 100 >= capacity * limits.queue) alert('Capacity', 'Simulation queue at least ' + limits.queue + '% full')
         return { cpu, memory, disk }
     }
     let resources = sample()
@@ -64,11 +84,17 @@ module.exports = function operations(db) {
             Date.now(),
             Math.floor(Date.now() / 86400000),
             Math.floor(Date.now() / 86400000),
+            Math.floor(Date.now() / 86400000),
             !production,
             !production,
         )
+        const usage = await require('./db/repositories/resource-usage.cjs').totals(db)
+        metrics.free = metrics.simulations - metrics.guests - metrics.premium
+        metrics.tournamentSimulations = usage.tournaments
+        metrics.reserved = usage.held
+        metrics.queue = queue.stats()
         const alerts = await repository.recentAlerts(db)
         return { metrics, resources, alerts, simulated: !production }
     }
-    return { observe, dashboard, alert, close: () => clearInterval(timer) }
+    return { observe, dashboard, alert, close() { clearInterval(timer); mail.unsubscribe(onMail) } }
 }

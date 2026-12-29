@@ -1,6 +1,7 @@
 // Translate the app's Mailpit envelope for Resend in production and configured staging.
 const cfg = require('./config.cjs')
 module.exports = function deliver(url, options) {
+    require('node:diagnostics_channel').channel('pyrobots.mail').publish()
     if (cfg.resend) {
         const message = JSON.parse(options.body)
         const addresses = list => list?.map(item => item.Email)

@@ -1,7 +1,7 @@
 // Check support routing, validation, delivery failures and rate limits without sending email.
 const assert = require('node:assert/strict')
 const contact = require('../contact.cjs')
-const { openPostgres } = require('../postgres-store.cjs')
+const { openPostgres } = require('../db/connection.cjs')
 
 async function test() {
     const db = await openPostgres()

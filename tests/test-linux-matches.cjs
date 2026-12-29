@@ -50,12 +50,15 @@ test('Linux rejects a forbidden strategy as a forfeit', linux, async () => {
     assert.equal(match.frames, undefined)
 })
 
-test('Linux limits concurrent matches and syntax checks to three workers', linux, async () => {
+test('Linux shares configured workers between matches and syntax checks', linux, async () => {
     const batch = Promise.all([duel(players), duel(players), checkRobot('x = 1')])
     let charges = 0
     const waiting = runMatch(players, { reserve: () => charges++ })
     assert.equal(charges, 0)
     const secondCheck = checkRobot('x = 2')
+    const { active, workers, waiting: queued } = require('../simulation-queue.cjs').stats()
+    assert.equal(active, Math.min(5, workers))
+    assert.equal(queued, 5 - active)
     const [first, second, check] = await batch
     checkMatch(await waiting)
     assert.equal(charges, 1)

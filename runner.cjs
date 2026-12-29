@@ -1,33 +1,6 @@
 // Run isolated Python matches and organize their results into replay data and tournament series.
-const { execFile } = require('node:child_process')
-const execute = require('node:util').promisify(execFile)
-const fs = require('node:fs')
-const path = require('node:path')
 const { currentGame } = require('./game-version.cjs')
-const cached = path.join(
-    require('node:os').homedir(),
-    '.cache/codex-runtimes/codex-primary-runtime/dependencies/python/python.exe',
-)
-const python =
-    process.env.PYROBOTS_PYTHON ||
-    (fs.existsSync(cached) ? cached : process.platform === 'win32' ? 'python' : 'python3')
-const config = {
-    windowsHide: true,
-    timeout: 12000,
-    maxBuffer: 4000000,
-    env: Object.fromEntries(
-        [
-            'SystemRoot',
-            'PATH',
-            'APPDATA',
-            'LOCALAPPDATA',
-            'TEMP',
-            'TMP',
-            'USERPROFILE',
-            'WINDIR',
-        ].map((k) => [k, process.env[k]]),
-    ),
-}
+const python = process.env.PYROBOTS_PYTHON || 'python3'
 const queue = require('./simulation-queue.cjs')
 
 function valid(b) {
@@ -43,29 +16,17 @@ function valid(b) {
     )
 }
 
-async function runWorker(kind, input, reserve, owner, signal) {
+async function runWorker(kind, input, reserve, owner, signal, lane) {
     if (kind !== 'compile' && kind !== 'duel') throw Error('Unknown worker.')
     return queue.enqueue(async () => {
         if (reserve) await reserve()
         return executeWorker(kind, input)
-    }, owner, signal)
+    }, owner, signal, lane)
 }
 
 async function executeWorker(kind, input) {
     try {
-        if (process.platform === 'linux')
-            return await require('./sandbox-linux.cjs').runLinux(kind, input)
-        if (process.platform !== 'win32') throw Error('Unsupported platform.')
-        const compile = kind === 'compile'
-        const script = compile ? 'compile_robot.py' : 'sandbox_windows.py'
-        const job = execute(
-            python,
-            ['-I', '-B', '-S', '-X', 'utf8', path.join(__dirname, script)],
-            compile ? { ...config, timeout: 5000, maxBuffer: 100000 } : config,
-        )
-        job.child.stdin.on('error', () => {})
-        job.child.stdin.end(input)
-        return JSON.parse((await job).stdout)
+        return await require('./sandbox-linux.cjs').runLinux(kind, input)
     } catch (cause) {
         // Never expose worker stderr, arguments or local paths to players.
         if (kind === 'compile') throw Error('Python syntax check is unavailable.', { cause })
@@ -76,17 +37,17 @@ async function executeWorker(kind, input) {
 }
 
 function duel(players, stage, losses, obstacles) {
-    return runMatch(players, { stage, losses, obstacles })
+    return runMatch(players, { stage, losses, obstacles, lane: 'tournament' })
 }
 
-async function runMatch(players, { stage = 'Practice', losses = [0, 0], obstacles, layoutSeed, reserve, owner, signal } = {}) {
+async function runMatch(players, { stage = 'Practice', losses = [0, 0], obstacles, layoutSeed, reserve, owner, signal, lane } = {}) {
     if (!Array.isArray(players) || players.length !== 2 || !players.every(valid))
         throw Error('Choose two robots with at most 12,000 characters of code each.')
     const bots = players.map(({ name, source }) => ({ name, source }))
     const result = await runWorker(
         'duel',
         JSON.stringify(obstacles || layoutSeed !== undefined ? { players: bots, obstacles, layoutSeed } : bots),
-        reserve, owner, signal,
+        reserve, owner, signal, lane,
     )
     return {
         ...currentGame(),
@@ -159,4 +120,4 @@ async function tournament(robots, save, seriesRounds = 3, runDuel = duel) {
     const [win, lose] = await fight(upper[0], lower[0], 'Grand final')
     if (losses[lose] === 1) await fight(win, lose, 'Final reset')
 }
-module.exports = { duel, runMatch, tournament, python, config, valid, runWorker }
+module.exports = { duel, runMatch, tournament, python, valid, runWorker }

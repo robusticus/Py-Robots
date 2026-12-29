@@ -3,7 +3,7 @@ const repository = require('./db/repositories/contact.cjs')
 const endpoint = require('./config.cjs').mailUrl
 
 module.exports = function contact(db, deliver = require('./mail-transport.cjs')) {
-    const recent = []
+    const limiter = require('./rate-limit.cjs').createLimiter()
     return async function submit(input, name, address, send) {
         const value = (key) => (typeof input?.[key] === 'string' ? input[key].trim() : '')
         const email = value('email')
@@ -16,15 +16,14 @@ module.exports = function contact(db, deliver = require('./mail-transport.cjs'))
         if (!message || message.length > 4000 || message.includes('\0'))
             return send(400, { error: 'Enter a message of up to 4,000 characters.' })
 
-        const now = Date.now()
-        while (recent.length && recent[0].time <= now - 600000) recent.shift()
-        if (
-            recent.length >= 100 ||
-            recent.filter((item) => item.address === address || (name && item.name === name))
-                .length >= 5
-        )
-            return send(429, { error: 'Too many messages. Please try again in 10 minutes.' })
-        recent.push({ address, name, time: now })
+        const limit = require('./limits.cjs').contactsPerTenMinutes
+        try {
+            limiter.take('contact-ip', address, limit, 600000)
+            if (name) limiter.take('contact-player', name, limit, 600000)
+        } catch (error) {
+            if (!error.retryAfter) throw error
+            return send(429, { error: error.message })
+        }
 
         const recipient = await repository.supportEmail(db, 'robusticus')
         const failed = () =>

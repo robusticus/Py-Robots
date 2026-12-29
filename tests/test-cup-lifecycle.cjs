@@ -1,7 +1,7 @@
 // Check tournament deadlines, owner controls and replay availability after a run.
 async function runTests() {
     const assert = require('node:assert/strict')
-    const { openPostgres } = require('../postgres-store.cjs')
+    const { openPostgres } = require('../db/connection.cjs')
     process.env.PYROBOTS_REPLAY_DIR = require('node:fs').mkdtempSync(require('node:path').join(require('node:os').tmpdir(), 'cup-tests-'))
     const db = await openPostgres()
     let runs = 0
@@ -32,7 +32,7 @@ async function runTests() {
             'api/' + file,
             name,
             input,
-            () => ({}),
+            () => ({ premium: name === 'Host' }),
             (status, data) => {
                 response = { status, data }
             },
@@ -41,6 +41,7 @@ async function runTests() {
     }
     async function main() {
         try {
+            await db.prepare('INSERT INTO users(name) VALUES(?)').run('Host')
             const insert = db.prepare(
                 'INSERT INTO cups(title,host,visibility,cap,runAt) VALUES(?,?,?,?,?)',
             )
@@ -70,6 +71,7 @@ async function runTests() {
             for (let i = 0; i < 100 && !finish; i++)
                 await new Promise((resolve) => setTimeout(resolve, 10))
             assert.equal(runs, 1)
+            assert.equal((await call('tournament-budget', 'Host', {})).data.remaining, 491)
             assert.equal((await call('start', 'Host', { id: closed })).status, 400)
             finish()
             for (
@@ -83,6 +85,7 @@ async function runTests() {
                 (await call('replay', 'Guest', { id: closed, game: 1 })).data.match.stage,
                 'Final',
             )
+            assert.equal((await call('tournament-budget', 'Host', {})).data.remaining, 500)
             await db.prepare("UPDATE cups SET visibility='private' WHERE id=?").run(closed)
             assert.equal((await call('replay', 'Guest', { id: closed, game: 1 })).status, 403)
             assert.equal((await call('replay', 'Host', { id: closed, game: 1 })).status, 200)

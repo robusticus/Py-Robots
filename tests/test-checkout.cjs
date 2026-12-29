@@ -5,7 +5,7 @@ const manage = require('../account-admin.cjs')
 const founder = require('../dev/founder.cjs')
 async function test() {
     assert.throws(() => settings({ PYROBOTS_STRIPE_SECRET_KEY: 'sk_live_invalid' }))
-    const db = await require('../postgres-store.cjs').openPostgres()
+    const db = await require('../db/connection.cjs').openPostgres()
     const send = (status, data) => ({ status, data })
     try {
         const uid = require('node:crypto').randomUUID()

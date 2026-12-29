@@ -23339,7 +23339,7 @@ void main() {
         _t.close()
         vl().catch((e) => en(e.message))
     }
-    function ug(i) {
+    async function ug(i) {
         let e = Jn.find((a) => a.id === Number(i.split('-')[1]))
         if (e && i.startsWith('standingscup-')) {
             const standings = new Map()
@@ -23410,11 +23410,16 @@ void main() {
             return
         }
         if (e?.mine && i.startsWith('runcup-') && e.closed) {
+            const budget = await St('tournament-budget')
+            const maximum = (2 * e.entries.length - 1) * e.rounds
             Qi(
                 'Run tournament',
                 '<p>Run ' +
                     Ye(e.title) +
-                    ' with the registered robots? Results and replays will be saved.</p>',
+                    ' with the registered robots? Results and replays will be saved.</p>' +
+                    '<p>Reserve up to ' + maximum + ' simulations for ' + e.entries.length +
+                    ' robots. Only games that start count. You have ' + budget.remaining +
+                    ' of ' + budget.simulations + ' tournament simulations left today (UTC).</p>',
                 'Run tournament',
                 async () => {
                     await St('start', { id: e.id })
@@ -23428,6 +23433,7 @@ void main() {
             if (!Mt()) return ns()
             let a = i !== 'create-cup'
             if (a && (!e || e.closed)) return
+            const budget = await St('tournament-budget')
             Qi(
                 a ? 'Edit tournament' : 'Create tournament',
                 '<label>Name<input name="title" maxlength="60" required></label><label>Registration closed \xB7 ' +
@@ -23451,7 +23457,7 @@ void main() {
                                 ' to win</option>',
                         )
                         .join('') +
-                    '</select></label><div id="invites" hidden>' +
+                    '</select></label><p id="cup-budget"></p><div id="invites" hidden>' +
                     Mh +
                     '</div><p>Registration closes at the selected time. The host can then run the tournament once at least two robots have entered.</p>',
                 a ? 'Save changes' : 'Open registration',
@@ -23467,6 +23473,16 @@ void main() {
                     ;((cupTab = 'players'), cl(h))
                 },
             )
+            const rounds = Te('dialog [name=rounds]')
+            function showBudget() {
+                const size = Math.min(budget.robots, Math.floor((budget.simulations / Number(rounds.value) + 1) / 2))
+                Te('#cup-budget').textContent = 'Up to ' + size + ' robots and ' +
+                    ((2 * size - 1) * Number(rounds.value)) + ' simulations for a full bracket. ' +
+                    budget.remaining + ' of ' + budget.simulations + ' tournament simulations left today (UTC). ' +
+                    budget.active + ' of ' + budget.open + ' tournaments open. ' +
+                    budget.created + ' of ' + budget.creates + ' created today.'
+            }
+            rounds.onchange = showBudget
             let c = Te('dialog [name=visibility]')
             ;((Te('dialog [name=title]').value = e?.title || ''),
                 (Te('dialog [name=cap]').value = e?.cap || 1),
@@ -23474,6 +23490,7 @@ void main() {
                 (c.value = e?.visibility || 'public'),
                 (c.disabled = !!e?.entries.length),
                 (c.onchange = () => (Te('#invites').hidden = c.value !== 'private' || a)))
+            showBudget()
             return
         }
         if (!e || !/^(invite|enter|results)-/.test(i)) return
@@ -25324,7 +25341,11 @@ void main() {
                 ['Active supporters', m.supporters], ['Player robots', m.robots],
                 ['Active schools', m.schools], ['Active student seats', m.students],
                 ['Tournaments', m.tournaments], ['Models awaiting review', m.pending],
-                ['Simulations today · UTC', m.simulations], ['Guest simulations · UTC', m.guests],
+                ['Arena + MCP today (UTC)', m.simulations], ['Guest simulations', m.guests],
+                ['Free player simulations', m.free], ['Premium simulations', m.premium],
+                ['Tournament games today (UTC)', m.tournamentSimulations], ['Rounds reserved', m.reserved],
+                ['Workers active', m.queue.active + ' / ' + m.queue.workers],
+                ['Simulations queued', m.queue.waiting + ' / ' + m.queue.capacity],
                 ['Donations', money(m.donations)], ['Education payments', money(m.education)],
             ]
             view.innerHTML = '<div class="ops-grid">' + cards.map(([label, value]) =>
@@ -25517,7 +25538,7 @@ void main() {
         }
         if (
             (e === 'refresh-cups' && vl().catch((n) => en(n.message)),
-            ug(e),
+            ug(e).catch(error => en(error.message)),
             hg(e).catch((n) => en(n.message)),
             e === 'close' && (clearInterval(Ln), _t.close()),
             (e === 'login' || e === 'register') && Ho(e === 'register'),

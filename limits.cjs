@@ -1,0 +1,25 @@
+// Central application policy. Short windows are per process, daily counters use UTC in PostgreSQL.
+module.exports = {
+    apiPerMinute: 120,
+    mcpPerMinute: 60,
+    authPerNetworkMinute: 180,
+    registrationsPerHour: 5,
+    schoolRegistrationsPerHour: 120,
+    failedLoginsPerQuarterHour: 10,
+    recoveryPerEmailHour: 3,
+    recoveryPerNetworkHour: 10,
+    securityPerMinute: 12,
+    emailChangesPerDay: 3,
+    contactsPerTenMinutes: 3,
+    commentsPerMinute: 10,
+    commentsPerDay: 100,
+    savesPerMinute: 30,
+    modelsPerDay: 5,
+    simulations: { free: 50, premium: 500 },
+    tournaments: {
+        premium: { robots: 32, open: 5, creates: 5, simulations: 500 },
+        education: { robots: 128, open: 10, creates: 10, simulations: 2000 },
+    },
+    queueTurns: ['arena', 'arena', 'mcp', 'arena', 'arena', 'mcp', 'tournament'],
+    alerts: { cpu: 85, memory: 85, disk: 80, queue: 75, mailPerMinute: 30 },
+}

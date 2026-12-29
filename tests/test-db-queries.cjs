@@ -3,7 +3,7 @@ async function runTests() {
     // Exercise the request handler against an isolated in-memory database.
     const assert = require('node:assert/strict')
     const http = require('node:http')
-    const store = require('../postgres-store.cjs')
+    const store = require('../db/connection.cjs')
     const db = await store.openPostgres()
     let queries = 0
     const measured = {

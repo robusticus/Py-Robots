@@ -86,7 +86,7 @@ module.exports = function modelStore(db, port = 8794, deliver = notify) {
                 if (Boolean(prior) !== (action === 'update_model'))
                     throw Error(prior ? 'Use update_model.' : 'Use upload_model first.')
                 const usage = await repository.submissions(db, owner, now - (now % day))
-                if (usage.n >= 3) throw Error('Three submissions per UTC day.')
+                if (usage.n >= require('./limits.cjs').modelsPerDay) throw Error('Five submissions per UTC day.')
                 await repository.bumpRevision(db, owner)
             }
             await repository.removeDraft(db, owner, slot)

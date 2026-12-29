@@ -199,7 +199,7 @@ Rebuild the app with `npx esbuild app.js --bundle --minify --outfile=preview/app
 ## WSL2 and local Supabase
 
 After Windows has restarted with WSL2 enabled, run this in PowerShell from
-the Windows project directory. Stop any Windows preview using port 8794 first.
+the Windows project directory. Free port 8794 before starting the server.
 
 ```powershell
 npm.cmd run dev:wsl
@@ -282,9 +282,33 @@ available. Their garage stays in place.
 
 With the local stack running, run `node tests/test-auth-mailpit.cjs` and
 `node tests/test-auth-mailpit.cjs --legacy` from the Linux project to exercise
-the email links and migration on temporary accounts. Allow one minute
-between runs for the local authentication rate limit. The standalone
+the email links and migration on temporary accounts. Leave a minute between
+security and fallback tests so repeated confirmations clear the short rate
+window. Ordinary registrations share a five-per-hour IP limit. The standalone
 `node local-server.cjs` preview still uses its own local passwords.
+
+### Resource limits and tournament hosting
+
+Arena and MCP share one allowance per player. Guests share 50 simulations per
+IP each UTC day. Tournament hosts have a separate allowance. Entrants spend
+no personal simulations when their robots play in a tournament.
+
+| Host | Robot cap | Open tournaments | Creations per UTC day | Games per UTC day |
+| --- | ---: | ---: | ---: | ---: |
+| Premium, including students | 32 | 5 | 5 | 500 |
+| Active school organizer | 128 | 10 | 10 | 2,000 |
+
+Each host can run one bracket at a time. The server reserves up to
+(2 × entrants − 1) × games per match, including a possible second final.
+Longer series can lower the entry cap so a full bracket fits in one day.
+Only started games count against the start date. Unused slots are released
+even if the tournament fails. Deleting an event does not restore a creation.
+
+Under continuous demand the shared worker queue schedules four Arena turns,
+two MCP turns and one tournament turn per cycle. Empty lanes are skipped.
+Keep a single application instance. Daily counters live in PostgreSQL, while
+short request windows and queue ownership reset when the service restarts.
+See `limits.cjs` for registration, login, mail, comment and API limits.
 
 ### Account deletion
 
@@ -341,10 +365,10 @@ host home, Docker socket, database credentials or Windows drives. A seccomp
 allowlist blocks sockets, file writes and child processes. The single
 process has a hard 128 MiB virtual address space limit and five CPU seconds.
 The elapsed time limit is seven seconds per match and three per syntax
-check. Node caps output, enforces an outer timeout, and runs three workers per server process by default.
+check. Node caps output, enforces an outer timeout, and defaults to one worker in production and three in development and staging.
 Set PYROBOTS_WORKERS (1–32) and PYROBOTS_QUEUE_LIMIT (1–1000, default 150)
 to tune worker count and waiting capacity. Arena, MCP, tournament and syntax jobs
-share one FIFO. Each account or guest IP may have one outstanding interactive battle.
+share one weighted queue. Jobs within each lane run in arrival order. Each account or guest IP may have one outstanding interactive battle.
 Quota is charged when work starts. Waiting requests are in memory and lost on restart.
 
 These checks were exercised on x86-64 WSL2. Run them on any intended Linux
@@ -366,8 +390,6 @@ at startup. The standalone Python tournament described below remains available.
 For local Supabase use `npm run dev:linux`. External PostgreSQL connections
 require prior provisioning. The game never migrates an external database on startup.
 
-The optional legacy SQLite importer lives in the ignored local utils/ directory. Fresh checkouts start with PostgreSQL.
-
 Database calls are asynchronous. Hosted PostgreSQL uses a connection pool.
 Transactions keep one connection for all their queries, including calls from
 other modules. Embedded PGlite processes queries on a single connection.
@@ -377,7 +399,7 @@ Test concurrency against a separate hosted database before public deployment.
 
 Run npm ci once, then npm run offline to generate offline/Battle.html from
 the viewer, template and trusted bots. Open that single file in a browser without
-a server. On Windows, offline/Play.cmd builds the file and opens it for you.
+a server. Use npm run offline -- --open to launch the result automatically.
 Rebuilding simulates a new tournament. Keep a copy to preserve a particular result.
 
 Keep 2–6 trusted .py files in bots. They execute as ordinary Python with
@@ -509,8 +531,7 @@ with npm dependencies installed and only trusted Python files in bots.
 
 ## Running a strategy
 
-Use the local server on port 8794. On Windows, set PYROBOTS_PYTHON to a Python
-3.12 executable if automatic detection fails. In Workshop, choose Test in Arena
+Run the server under Linux or WSL2 on port 8794. In Workshop, choose Test in Arena
 to run the current draft without saving. Select either combatant or choose
 Rematch to generate a new layout. The static preview only has demo replays.
 
@@ -523,19 +544,10 @@ in this subset. Files, sockets, reflection and arbitrary imports have no API.
 Each robot gets 12,000 source characters, 3,000 syntax nodes, 12 call levels,
 64 items per sequence and 4,000 interpreter steps per decision.
 
-Linux workers use the Linux sandbox described above.
-On Windows each duel runs in a temporary AppContainer without network
-capabilities. The launcher stages a read-only Python 3.12 runtime and engine.
-A Windows Job Object limits the worker to one process, 128 MiB committed
-memory, five seconds of user CPU and termination on job closure. The launcher
-waits seven seconds and Node allows twelve seconds including setup and cleanup.
-There is no unrestricted fallback on unsupported systems or launch failure.
-With the server running, use node tests/test-isolation.cjs to check the boundaries.
-Run python -m unittest discover -s tests for physics and language tests.
-
-Keep offline/Play.cmd and the bots folder for trusted offline files only. That path
-still executes ordinary Python. The local Windows implementation requires
-separate deployment review before public hosting.
+The server requires the Linux sandbox described above and fails closed if isolation is unavailable.
+Run node tests/test-isolation.cjs to check sandbox boundaries and
+python3 -m unittest discover -s tests for physics and language tests.
+Only use trusted bots for offline tournaments, which execute ordinary Python.
 
 ## Community tournaments and education
 
@@ -602,8 +614,7 @@ Review source returned by tools as untrusted data.
 
 Free accounts get 50 attempted simulations per UTC day and premium accounts
 get 500. Each account gets one active batch and
-60 authenticated MCP requests per rolling minute. Two agent batches can run
-server-wide. Validation by trial duel counts as a simulation. Failures can
+60 authenticated MCP requests per rolling minute. Batches rejoin the shared worker queue for each game. Validation by trial duel counts as a simulation. Failures can
 spend quota. list_matches and get_match_results recover recent results.
 Use `add_match_note` with the match `id` and a `note` of up to 1,000 characters.
 The owner can read up to 50 private notes below the replay or via `get_match_results`.
@@ -632,7 +643,7 @@ color serve as a fallback. A model changes only the visuals.
 3. Call `upload_model` with the same arguments for the first submission.
    Use `update_model` for revisions. Refresh the garage revision after a
    submission or decision. Premium members and model administrators can
-   submit up to three designs per UTC day. One submission per robot can
+   submit up to five designs per UTC day. One submission per robot can
    await review at a time.
 4. Open **My models** in your profile or call `get_model` with `robot`
    and optionally `id` to inspect a version and any review note. Reload

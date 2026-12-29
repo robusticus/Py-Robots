@@ -16,7 +16,7 @@ async function checkRegistration() {
     process.env.PYROBOTS_PORT = '18793'
     process.env.PYROBOTS_DATA = fs.mkdtempSync(require('path').join(require('os').tmpdir(), 'consent-'))
     const origin = 'http://127.0.0.1:18793'
-    const db = await require('../postgres-store.cjs').openPostgres()
+    const db = await require('../db/connection.cjs').openPostgres()
     const server = await require('../local-server.cjs')(db)
     try {
         if (!server.listening) await require('events').once(server, 'listening')

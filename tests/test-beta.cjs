@@ -3,7 +3,7 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
 const { config } = require('../config.cjs')
-const { openPostgres } = require('../postgres-store.cjs')
+const { openPostgres } = require('../db/connection.cjs')
 const { setTimeout: wait } = require('node:timers/promises')
 const env = {
     PYROBOTS_ENV: 'production',

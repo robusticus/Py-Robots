@@ -1,6 +1,6 @@
 // Verify tournament discovery, robot publication and standings across result pages.
 async function runTests() {
-    const { openPostgres } = require('../postgres-store.cjs')
+    const { openPostgres } = require('../db/connection.cjs')
     const assert = require('node:assert/strict')
     const db = await openPostgres()
     const community = await require('../community.cjs')(db)

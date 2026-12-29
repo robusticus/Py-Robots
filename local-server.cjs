@@ -11,14 +11,13 @@ const { randomBytes, scryptSync, timingSafeEqual, createHash } = require('node:c
 const { port, origin: publicOrigin, production } = cfg
 const dir =
     process.env.PYROBOTS_DATA ||
-    path.join(process.env.LOCALAPPDATA || require('node:os').homedir(), 'PyRobots')
+    path.join(require('node:os').homedir(), 'PyRobots')
 fs.mkdirSync(dir, { recursive: true })
 async function startServer(database, auth, modelDelivery, schoolDelivery, stripe) {
-    if (cfg.staging && (!auth || process.platform !== 'linux'))
-        throw Error('Staging requires Linux and Supabase Auth')
-    if (production && (!auth || process.platform !== 'linux'))
-        throw Error('Production requires Linux and Supabase Auth')
-    if (process.platform === 'linux') await require('./sandbox-linux.cjs').verifyLinuxSandbox()
+    if (process.platform !== 'linux') throw Error('The game server requires Linux or WSL2.')
+    if (cfg.staging && !auth) throw Error('Staging requires Linux and Supabase Auth')
+    if (production && !auth) throw Error('Production requires Linux and Supabase Auth')
+    await require('./sandbox-linux.cjs').verifyLinuxSandbox()
     const db =
         database ??
         (await openRuntime({
@@ -73,6 +72,9 @@ async function startServer(database, auth, modelDelivery, schoolDelivery, stripe
     )
     const arenaHistory = require('./arena-history.cjs')(db, designs, robotRecords, cleanup.schedule)
     const contact = require('./contact.cjs')(db)
+    const limits = require('./limits.cjs')
+    const { createLimiter, minute, hour } = require('./rate-limit.cjs')
+    const limiter = createLimiter()
     const agents = await require('./agents.cjs')(
         db,
         profile,
@@ -81,6 +83,7 @@ async function startServer(database, auth, modelDelivery, schoolDelivery, stripe
         robotRecords,
         saveGarage,
         designs,
+        limiter,
     )
     async function commitGarage(name, garage, revision) {
         const stored = writeGarage(garage)
@@ -92,7 +95,6 @@ async function startServer(database, auth, modelDelivery, schoolDelivery, stripe
         await robotRecords.save(name, garage, () => commitGarage(name, garage, revision))
     }
     const ops = require('./operations.cjs')(db)
-    const attemptsByFlow = { signIn: [], recovery: [], settings: [] }
     const security = auth && require('./account-security.cjs')(db, auth, port)
     const deletion = require('./account-deletion.cjs')(db, auth)
     const securityRoutes = [
@@ -250,23 +252,20 @@ async function startServer(database, auth, modelDelivery, schoolDelivery, stripe
             const mailAction =
                 auth && ['api/recover', 'api/reset', ...securityRoutes].includes(file)
             if (file === 'api/register' || file === 'api/login' || mailAction) {
-                const flow = !mailAction
-                    ? 'signIn'
-                    : ['api/change-email', 'api/change-password', 'api/withdraw-email'].includes(
-                            file,
-                        )
-                      ? 'settings'
-                      : 'recovery'
-                const attempts = attemptsByFlow[flow].filter((t) => now - t < 60000)
-                attemptsByFlow[flow] = attempts
-                if (attempts.length >= 12)
-                    return send(429, { error: 'Please wait a minute and retry.' })
-                attempts.push(now)
+                limiter.take('auth', client, limits.authPerNetworkMinute)
                 if (mailAction) {
                     if (file === 'api/recover') {
+                        limiter.take('recover-ip', client, limits.recoveryPerNetworkHour, hour)
+                        try {
+                            limiter.take('recover-email', input.email, limits.recoveryPerEmailHour, hour)
+                        } catch (error) {
+                            if (!error.retryAfter) throw error
+                            return send(200, { ok: true })
+                        }
                         await auth.recover(db, input.email)
                         return send(200, { ok: true })
                     }
+                    limiter.take('settings', key === hash('') ? client : key, limits.securityPerMinute)
                     return send(200, await security.change(file, input, key))
                 }
                 const registering = file === 'api/register'
@@ -297,6 +296,8 @@ async function startServer(database, auth, modelDelivery, schoolDelivery, stripe
                 const row = matches.length === 1 ? matches[0] : null
                 let accountRef = row?.deletion_ref
                 if (row?.banned) return send(403, { error: 'Account unavailable.' })
+                const release = registering ? null : limiter.take('login', row?.name || name,
+                    limits.failedLoginsPerQuarterHour, 15 * minute)
                 const legacy = !auth || (file === 'api/login' && row && !row.auth_id)
                 const salt = legacy ? row?.salt || randomBytes(16).toString('hex') : null
                 const digest = legacy ? derive(password, salt) : null
@@ -321,6 +322,8 @@ async function startServer(database, auth, modelDelivery, schoolDelivery, stripe
                         )
                         if (!school) return send(400, { error: 'Invalid or expired school key.' })
                     }
+                    limiter.take(school ? 'school-register' : 'register', client,
+                        school ? limits.schoolRegistrationsPerHour : limits.registrationsPerHour, hour)
                     try {
                         await db.transaction(async () => {
                             accountRef = (await repository.create(db, name, salt, digest, email)).deletion_ref
@@ -349,23 +352,28 @@ async function startServer(database, auth, modelDelivery, schoolDelivery, stripe
                         })
                     }
                 }
+                release?.()
                 const token = randomBytes(32).toString('hex')
                 await repository.expireSessions(db, now)
                 const session = await repository.startSession(db, hash(token), row?.name || name, now + 86400000, accountRef)
                 if (!session.changes) return invalidLogin()
                 return send(200, { ...(await profile(row?.name || name)), token })
             }
+            const user = req.headers.authorization && await repository.sessionOwner(db, key, now)
+            const name = user?.name ?? null
+            limiter.take('api', name || client, limits.apiPerMinute)
+            if (file === 'api/save') limiter.take('save', name || client, limits.savesPerMinute)
+            if (file === 'api/arena-comment') limiter.take('comment', name || client, limits.commentsPerMinute)
             if (file === 'api/leaderboard') return send(200, await community.leaderboard(input))
             if (file === 'api/published-page') return await community.publishedPage(input, send)
             if (file === 'api/compile-robot') {
+                limiter.take('compile', name || client, limits.savesPerMinute)
                 try {
                     return send(200, await require('./compile-robot.cjs')(input.source))
                 } catch (error) {
                     return send(400, { error: error.message })
                 }
             }
-            const user = await repository.sessionOwner(db, key, now)
-            const name = user?.name ?? null
             if (file === 'api/contact') return await contact(input, name, client, send)
             if (file === 'api/guest-usage')
                 return send(200, { remaining: await simulations.remaining(client, {}) })
@@ -594,6 +602,10 @@ async function startServer(database, auth, modelDelivery, schoolDelivery, stripe
                 return await community.handle(file, name, input, profile, send)
             send(200, await profile(name))
         } catch (error) {
+            if (error.retryAfter) {
+                res.setHeader('Retry-After', String(error.retryAfter))
+                return send(429, { error: error.message })
+            }
             if (error instanceof require('./supabase-auth.cjs').LoginError)
                 return send(401, { error: error.message })
             if (error instanceof require('./supabase-auth.cjs').AuthError)

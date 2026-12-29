@@ -147,6 +147,9 @@ module.exports = function accountSecurity(db, auth, port) {
                     throw new AuthError('Enter a different email address.')
                 if (await repository.emailInUse(db, email))
                     throw new AuthError('Email unavailable.')
+                if (!await require('./db/repositories/resource-usage.cjs').claim(
+                    db, owner, 'email_changes', require('./limits.cjs').emailChangesPerDay))
+                    throw new AuthError('Daily email change limit reached.')
                 const oldKey = secret(),
                     newKey = secret()
                 await repository.cancelChange(db, owner)

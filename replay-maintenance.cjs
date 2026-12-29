@@ -20,6 +20,7 @@ async function takeExpired(db, now = Date.now()) {
     return repository.expireArena(db, now - 30 * 86400000)
 }
 async function expire(db, now) {
+    await require('./db/repositories/resource-usage.cjs').prune(db)
     const rows = await takeExpired(db, now)
     await discard(rows)
     return rows.length

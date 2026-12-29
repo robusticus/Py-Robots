@@ -1,7 +1,7 @@
 // Test name uniqueness, record eligibility and preservation across robot renames.
 async function runTests() {
     const assert = require('node:assert/strict')
-    const { openPostgres } = require('../postgres-store.cjs')
+    const { openPostgres } = require('../db/connection.cjs')
     const db = await openPostgres()
     try {
         const registry = await require('../robot-records.cjs')(db)

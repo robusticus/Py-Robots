@@ -1,7 +1,7 @@
 // Verify the precise 365-day expiration boundary for MCP bearer keys.
 async function runTests() {
     const assert = require('node:assert/strict')
-    const db = await require('../postgres-store.cjs').openPostgres()
+    const db = await require('../db/connection.cjs').openPostgres()
     await db.exec("INSERT INTO users(name) VALUES('Test')")
     const agents = await require('../agents.cjs')(db, () => ({}), 8794)
     const clock = Date.now

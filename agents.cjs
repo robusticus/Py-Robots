@@ -204,9 +204,10 @@ module.exports = async function agents(
     robotRecords = null,
     saveGarage = null,
     designs = require('./model-store.cjs')(db, port),
+    limiter = require('./rate-limit.cjs').createLimiter(),
 ) {
-    const busy = new Set(),
-        rates = new Map()
+    const limits = require('./limits.cjs')
+    const busy = new Set()
     const used = simulations.used
     const store = require('./replay-store.cjs')(
         process.env.PYROBOTS_REPLAY_DIR ||
@@ -412,6 +413,7 @@ module.exports = async function agents(
                 const data = await runMatch(players, {
                     obstacles,
                     layoutSeed: a.layoutSeed,
+                    lane: 'mcp',
                     owner: name,
                     async reserve() {
                         if ((await authorized(hash)) !== name) throw Error('Access revoked')
@@ -483,10 +485,7 @@ module.exports = async function agents(
         const hash = digest(auth.slice(7))
         const name = /^Bearer pyr_[a-f0-9]{64}$/.test(auth) && (await authorized(hash))
         if (!name) return send(401, { error: 'Valid agent key required' })
-        const now = Date.now()
-        const recent = (rates.get(name) || []).filter((t) => now - t < 60000)
-        if (recent.length >= 60) return send(429, { error: 'Retry in a minute' })
-        rates.set(name, [...recent, now])
+        limiter.take('mcp', name, limits.mcpPerMinute)
         const { id, method, params = {} } = msg || {}
         const reply = (result, error) =>
             send(200, { jsonrpc: '2.0', id: id ?? null, result, error })
@@ -515,9 +514,12 @@ module.exports = async function agents(
         try {
             const args = params.arguments ?? {}
             validate(spec, args)
+            if (['create_robot', 'update_robot'].includes(spec.name))
+                limiter.take('save', name, limits.savesPerMinute)
             const value = await call(name, hash, spec.name, args)
             return reply({ content: [{ type: 'text', text: JSON.stringify(value) }] })
         } catch (err) {
+            if (err.retryAfter) throw err
             return reply({
                 isError: true,
                 content: [{ type: 'text', text: err.code ? 'Server error' : err.message }],

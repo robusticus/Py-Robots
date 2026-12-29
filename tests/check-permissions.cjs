@@ -63,6 +63,12 @@ async function main() {
                 const id = randomUUID(),
                     email = id + '@example.com'
                 await accounts.create(db, id, null, null, email)
+                const usage = require('../db/repositories/resource-usage.cjs')
+                await usage.lockHost(db, id)
+                assert.equal(await usage.claim(db, id, 'held', 500, 9), true)
+                await usage.play(db, id, usage.day())
+                await usage.release(db, id, usage.day())
+                assert.equal((await usage.host(db, id)).used, 1)
                 await accounts.acceptEula(db, id, 'test', Date.now())
                 assert.equal((await accounts.profile(db, id)).name, id)
                 assert.equal((await auth.recoveryAccount(db, email)).email, email)
@@ -85,7 +91,7 @@ async function main() {
                 )
                 await payments.createOrder(db, id, id, 'donation', 200)
                 assert.equal((await payments.markPaid(db, id, 200)).owner, id)
-                await payments.recordPayment(db, 'donation', 200)
+                await payments.recordPayment(db, 'donation', 200, true)
                 await require('../db/repositories/account-admin.cjs').logAction(db, id, id, 'test')
                 throw stop
             }),

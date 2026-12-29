@@ -1,7 +1,7 @@
 // Exercise model validation, review permissions, rendering and replay visibility.
 const assert = require('node:assert/strict')
 const { createHash, randomBytes } = require('node:crypto')
-const { openPostgres } = require('../postgres-store.cjs')
+const { openPostgres } = require('../db/connection.cjs')
 const { renders } = require('../model-mail.cjs')
 process.env.PYROBOTS_PORT = '18796'
 process.env.PYROBOTS_DATA = require('node:fs').mkdtempSync(
@@ -129,12 +129,16 @@ async function main() {
         await review(id, 'suspend', 'test')
         assert.equal((await replay()).customModels[0], null)
         assert.equal((await visible()).customModel, null)
+        for (let i = 0; i < 2; i++) {
+            const revision = await next()
+            await review(revision.id, 'reject', 'quota test')
+        }
         await tool(
             'update_model',
             { ...args, revision: (await tool('list_robots')).revision },
             true,
         )
-        assert.equal(deliveries, 3)
+        assert.equal(deliveries, 5)
         console.log(
             'Private drafts, validation, MCP uploads, renders, review permissions, reports, replacement, suspension, quota and replay checks passed.',
         )

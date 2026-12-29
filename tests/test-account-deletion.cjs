@@ -6,7 +6,7 @@ const { randomUUID } = require('node:crypto')
 const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'pyrobots-erasure-'))
 process.env.PYROBOTS_REPLAY_DIR = dir
 async function test() {
-    const db = await require('../postgres-store.cjs').openPostgres()
+    const db = await require('../db/connection.cjs').openPostgres()
     const run = (sql, ...args) => db.prepare(sql).run(...args)
     const get = (sql, ...args) => db.prepare(sql).get(...args)
     const id = randomUUID()

@@ -17,6 +17,7 @@ module.exports = {
              (SELECT count(*) FROM cups) AS tournaments,
              (SELECT coalesce(sum(used),0) FROM agent_usage WHERE date=?) AS simulations,
              (SELECT coalesce(sum(used),0) FROM agent_usage WHERE date=? AND owner LIKE 'guest:%') AS guests,
+             (SELECT coalesce(sum(premium_used),0) FROM agent_usage WHERE date=?) AS premium,
              (SELECT coalesce(sum(cents),0) FROM support_events WHERE kind='donation' AND simulated=?) AS donations,
              (SELECT coalesce(sum(cents),0) FROM support_events WHERE kind='education' AND simulated=?) AS education`,
             )

@@ -2,7 +2,7 @@
 async function runTests() {
     const assert = require('node:assert/strict')
     const fs = require('node:fs')
-    const { openPostgres } = require('../postgres-store.cjs')
+    const { openPostgres } = require('../db/connection.cjs')
     const db = await openPostgres()
     try {
         const garage = [

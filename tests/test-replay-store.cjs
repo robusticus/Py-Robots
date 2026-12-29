@@ -5,7 +5,7 @@ async function runTests() {
     const os = require('node:os')
     const path = require('node:path')
     const { gzipSync } = require('node:zlib')
-    const { openPostgres } = require('../postgres-store.cjs')
+    const { openPostgres } = require('../db/connection.cjs')
     const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'pyrobots-replays-'))
     process.env.PYROBOTS_REPLAY_DIR = directory
     const store = require('../replay-store.cjs')(directory)

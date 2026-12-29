@@ -18,6 +18,7 @@ const tables = {
     arena_matches: 'rid',
     arena_comments: 'rid',
     agent_keys: 'riwd',
+    resource_usage: 'riwd',
     agent_usage: 'riwd',
     agent_runs: 'riwd',
     agent_notes: 'ri',

@@ -79,6 +79,9 @@ module.exports = function arenaHistory(db, designs, records, schedule) {
             const body = typeof input.body === 'string' ? input.body.trim() : ''
             if (!body || body.length > 1000 || body.includes('\0'))
                 return send(400, { error: 'Enter a comment of up to 1,000 characters.' })
+            if (!await require('./db/repositories/resource-usage.cjs').claim(
+                db, name, 'comments', require('./limits.cjs').commentsPerDay))
+                return send(429, { error: 'Daily comment limit reached.' })
             const inserted = await repository.addComment(db, name, Date.now(), body, id)
             if (!inserted.changes) return send(404, missing)
         }
