@@ -13,7 +13,8 @@ async function api(endpoint, data = {}, status = 200) {
             email: data.name + '@example.com',
             confirmEmail: data.name + '@example.com',
             eulaAccepted: true,
-            eulaVersion: '2026-12-26-v1',
+            ageConfirmed: true,
+            eulaVersion: require('../eula.cjs').EULA_VERSION,
             ...data,
         }
     const response = await fetch(origin + '/api/' + endpoint, {

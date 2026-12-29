@@ -22959,7 +22959,7 @@ void main() {
                     : '<label>Username or Email<input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="254" placeholder="Username or email address"></label>' +
                       '<label>Password<input name="password" type="password" autocomplete="current-password" required maxlength="128" placeholder="Your password"></label>') +
                 (i
-                    ? '<label class="eula-check"><input type="checkbox" name="eulaAccepted" required><span>I agree to the <a href="/eula-2026-12-26-v1.html" target="_blank" rel="noopener">Py-Robots EULA (opens in a new tab)</a>.</span></label><label>School key (optional)<input name="schoolKey" autocomplete="off" placeholder="From your instructor"></label>'
+                    ? '<label class="eula-check"><input type="checkbox" name="eulaAccepted" required><span>I confirm I am at least 13 years old, agree to the <a href="/eula.html" target="_blank" rel="noopener">EULA</a> and acknowledge the <a href="/privacy.html" target="_blank" rel="noopener">Privacy Policy</a>.</span></label><label>School key (optional)<input name="schoolKey" autocomplete="off" placeholder="From your instructor"></label>'
                     : '') +
                 '<p role="alert"></p><div class="spread"><button type="submit" class="primary">' +
                 (i ? 'Register' : 'Log in') +
@@ -22975,7 +22975,7 @@ void main() {
             info.innerHTML =
                 '<h2 id="email-privacy-title">Why we ask for your email</h2>' +
                 '<p>We use your email address only to let you log in, help you recover your account and send important system communications.</p>' +
-                '<p>We will never sell your email address or give it to a third party.</p>' +
+                '<p>We do not sell personal information or share it for third-party advertising. Our service providers process email addresses for us. <a class="green" href="/privacy.html" target="_blank" rel="noopener">Privacy Policy</a></p>' +
                 '<form method="dialog"><button class="primary">Back to registration</button></form>'
             _t.append(info)
             t.querySelector('.email-info').onclick = () => info.showModal()
@@ -22996,8 +22996,9 @@ void main() {
                     password: t.elements.password.value,
                     email,
                     confirmEmail,
+                    ageConfirmed: t.elements.eulaAccepted?.checked === true,
                     eulaAccepted: t.elements.eulaAccepted?.checked === true,
-                    eulaVersion: t.elements.eulaAccepted ? '2026-12-26-v1' : undefined,
+                    eulaVersion: t.elements.eulaAccepted ? '2026-12-29-v2' : undefined,
                     schoolKey: t.elements.schoolKey?.value.trim(),
                 })
                 ;(_l(r), e === 'school' ? Ki() : e && !Mt() && Ih(e))
@@ -23128,7 +23129,7 @@ void main() {
                     '</p><p>' + (renew
                         ? 'Renew for 365 days starting today. Your students keep their seats.'
                         : 'Email verified. Unlock organizer premium and up to 100 student licenses for $20 per year.') +
-                    '</p>',
+                    '</p>' + paymentNotice(),
                 stripeSandbox ? 'Test $20 checkout' : 'Simulate $20 payment',
                 async () => {
                     if (stripeSandbox) return checkout('education', 2000)
@@ -23157,6 +23158,9 @@ void main() {
             'premium', 'simulationLimit', 'simulationsRemaining',
         ]) Le[field] = profile[field]
         updateSimulationAllowance()
+    }
+    function paymentNotice() {
+        return '<p class="fine">One-time payment. No automatic renewal. Payments are final except where required by law. <a class="green" href="/refunds.html" target="_blank" rel="noopener">Refund Policy</a></p>'
     }
     function Bo(i) {
         syncMembership(i)
@@ -23950,6 +23954,7 @@ void main() {
  <button type="button" value="custom">Custom</button></div>
  <label id="customAmount">Custom amount in USD<input type="number" inputmode="decimal" name="amount" min="2" step="0.01" placeholder="2.00" required></label>
  <p class="fine">Premium lasts 365 days from your latest donation. Unused days don’t carry over.</p>
+ ${paymentNotice()}
  <p role="alert"></p>
  <div class="actions" id="confirm">${we('close', 'Cancel')}<button class="primary" type="submit"></button></div></form>`)
         let t = Te('dialog form'),
@@ -25299,6 +25304,10 @@ void main() {
     }
     function $n() {
         ;((window.liveReplay = null), Fh.disconnect())
+        if (location.hash === '#contact') {
+            history.replaceState(null, '', '#garage')
+            queueMicrotask(contactSupport)
+        }
         if (location.hash === '#admin' && Le?.model_admin) {
             history.replaceState(null, '', '#garage')
             queueMicrotask(() => openAdmin('users'))

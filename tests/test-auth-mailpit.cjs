@@ -201,7 +201,8 @@ async function main() {
             email,
             password,
             eulaAccepted: true,
-            eulaVersion: '2026-12-26-v1',
+            ageConfirmed: true,
+            eulaVersion: require('../eula.cjs').EULA_VERSION,
         }
         if (process.argv.includes('--fallback')) {
             await fallbackTest(client, input)

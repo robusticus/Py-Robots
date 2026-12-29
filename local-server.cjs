@@ -59,7 +59,9 @@ async function startServer(database, auth, modelDelivery, schoolDelivery, stripe
         'style.css',
         'favicon.svg',
         'social-card.png',
-        'eula-2026-12-26-v1.html',
+        'eula.html',
+        'privacy.html',
+        'refunds.html',
     ]
     const designs = require('./model-store.cjs')(db, port, modelDelivery)
     const community = await require('./community.cjs')(db, undefined, schoolDelivery)
@@ -267,6 +269,10 @@ async function startServer(database, auth, modelDelivery, schoolDelivery, stripe
                     return send(200, await security.change(file, input, key))
                 }
                 const registering = file === 'api/register'
+                if (registering && !acceptsEula(input))
+                    return send(400, {
+                        error: 'Confirm you are at least 13, agree to the current EULA and acknowledge the Privacy Policy.',
+                    })
                 const { password } = input
                 const name = typeof input.name === 'string' ? input.name.trim() : ''
                 const byEmail = !registering && name.includes('@')
@@ -294,8 +300,6 @@ async function startServer(database, auth, modelDelivery, schoolDelivery, stripe
                 const digest = legacy ? derive(password, salt) : null
                 if (file === 'api/register') {
                     if (row) return send(409, { error: 'That username is taken.' })
-                    if (!acceptsEula(input))
-                        return send(400, { error: 'Accept the current EULA to register.' })
                     const email = typeof input.email === 'string' ? input.email.trim() : ''
                     if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
                         return send(400, { error: 'Enter a valid email address.' })
