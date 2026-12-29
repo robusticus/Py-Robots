@@ -1,0 +1,10 @@
+// Reject missing or outdated consent and check the corresponding agreement file exists.
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const { EULA_VERSION, acceptsEula } = require('../eula.cjs')
+assert.equal(acceptsEula({}), false)
+assert.equal(acceptsEula({ eulaAccepted: false, eulaVersion: EULA_VERSION }), false)
+assert.equal(acceptsEula({ eulaAccepted: true, eulaVersion: 'old' }), false)
+assert.equal(acceptsEula({ eulaAccepted: true, eulaVersion: EULA_VERSION }), true)
+assert.ok(fs.existsSync('preview/eula-' + EULA_VERSION + '.html'))
+console.log('EULA version and acceptance checks passed')

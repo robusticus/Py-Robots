@@ -1,0 +1,12 @@
+node_modules/
+.data/
+offline/Battle.html
+offline/viewer.bundle.js
+utils/
+preview/app.js
+preview/replay.js
+preview/demo.js
+package-lock.json
+README.html
+preview/versions/
+preview/replay-versions.js

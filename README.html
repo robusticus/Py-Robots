@@ -1,0 +1,556 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Py-Robots | README</title>
+    <style>
+        :root { color-scheme: dark; font-family: "Segoe UI", system-ui, sans-serif; }
+        body { margin: 0; background: #0b111c; color: #d8e2ee; line-height: 1.65; }
+        main { max-width: 1000px; margin: 36px auto; padding: 32px 40px; background: #121c2b;
+            border: 1px solid #28384b; border-radius: 14px; }
+        h1, h2, h3 { color: #f2f6fb; line-height: 1.25; }
+        h1 { text-align: center; letter-spacing: .04em; }
+        h2 { margin-top: 2em; padding-bottom: .35em; border-bottom: 1px solid #314359; }
+        a { color: #bafa50; }
+        img { max-width: 100%; height: auto; border-radius: 8px; }
+        pre { overflow: auto; padding: 16px; background: #0a121e; border-radius: 8px; }
+        code { font-family: Consolas, monospace; font-size: .92em; }
+        table { border-collapse: collapse; display: block; overflow: auto; }
+        th, td { padding: 8px 12px; border: 1px solid #314359; }
+        @media (max-width: 700px) { main { margin: 0; padding: 18px; border: 0; border-radius: 0; } }
+    </style>
+</head>
+<body>
+    <main>
+<h1>Py-Robots</h1>
+<p align="center">
+  <img src="./preview/social-card.png" alt="Py-Robots social card featuring Baddie on a lit display platform" width="100%">
+</p><p align="center">
+  <strong>Code your bot. Enter the arena.</strong><br>
+  Write Python strategies, watch your robots battle in 3D, and compete in tournaments.
+</p><h2>Start here</h2>
+<p>Try a match with Python 3.12 using the <a href="#local-robot-sdk">local SDK</a>.
+The command-line simulator needs no account, payment credentials or hosted database.
+For the 3D arena, follow the <a href="#wsl2-and-local-supabase">WSL2 setup</a>.
+Use Node.js 24 for server development and install the locked dependencies with <code>npm ci</code>.</p>
+<h2>License and contributions</h2>
+<p>PathCast AI releases the <strong>software</strong> under the <a href="./LICENSE">MIT License</a>.
+You may modify it, host your own instance and distribute your changes.
+Keep the copyright and permission notice with copies of the software.</p>
+<p>PathCast AI retains its branding and original artwork, including the logo,
+social card and robot designs. See <a href="./ARTWORK.md">branding and artwork permissions</a>
+before redistributing assets or launching a fork. Bundled libraries retain
+their <a href="./THIRD_PARTY_NOTICES.md">third-party notices</a>.</p>
+<p>Read the <a href="./CONTRIBUTING.md">contribution guide</a> before opening a pull request.
+Report vulnerabilities through the <a href="./SECURITY.md">private security process</a>.</p>
+<h2>Local robot SDK</h2>
+<p><a href="./sdk/Py-Robots-SDK.zip">Download the Python SDK</a> or run the sample from this repository.
+Open the folder in VS Code and run the following in its terminal with Python 3.12.</p>
+<pre><code>python pyrobots.py sdk/MyBot.py --vs Arc --seed 42
+python pyrobots.py sdk/MyBot.py --vs all --rounds 8 --json
+</code></pre>
+<p>Results include each robot&#39;s final HP, winner, reason and layout seed.
+The CLI runs the same restricted interpreter without the server&#39;s OS isolation.
+Use trusted drafts only. See <a href="./sdk/README.md">SDK instructions</a>.
+Rebuild the archive with <code>python tools/build-sdk.py</code>.</p>
+<h2>Database schema</h2>
+<p><a href="./db/schema.html">Browse the searchable PostgreSQL schema</a>.
+Generate it offline from the migrations with <code>node tools/render-schema.cjs</code>.</p>
+<h2>Production readiness</h2>
+<p>Development settings are for local use. Before opening registration, configure
+isolated credentials, TLS, sandbox resource limits, backups and monitoring.
+Stripe checkout currently supports sandbox payments only.
+Guest fights use a shared 50-per-IP allowance per UTC day, enforced by the server.
+Only the loopback reverse proxy supplies client addresses in production.</p>
+<h2>Staging with hosted Supabase</h2>
+<p>Use a dedicated Supabase project. Keep the Data API disabled for game tables.
+On Windows edit both files in <code>C:\Py-Robots</code>. WSL2 reads the runtime file directly.</p>
+<ol>
+<li>Copy <code>.env.staging.example</code> to <code>.env.staging</code> if missing. Set the staging
+reference, project URL, publishable key and secret key. For <code>PYROBOTS_DATABASE_URL</code>
+use the <strong>pyrobots_app</strong> login with the staging project reference and Session
+pooler host. Use a separate random password (at least 24 characters, URL-encoded).
+Keep an existing generated password. Provisioning sets it on the restricted login.</li>
+<li>Copy <code>.env.migrate.example</code> to <code>.env.migrate.staging</code> if missing. Put the
+<strong>postgres</strong> Session pooler URL from Connect and the URL-encoded Supabase database
+password here. Both URLs must point to the same database on port 5432 with
+<code>?sslmode=verify-full</code>. Never put operator credentials in the web environment.</li>
+<li>Run <code>npm run migrate:staging -- --dry-run</code> for a rollback-only rehearsal.
+Run <code>npm run migrate:staging</code> to provision roles and apply migrations.
+Run it again when deploying schema or permission changes.</li>
+<li>Run <code>npm run check:staging</code> for read-only readiness checks, then
+<code>npm run staging</code> to serve the game on port 8795. Replays use private Supabase Storage.</li>
+</ol>
+<p>Enable email signup, disable Confirm email and set the staging Auth Site URL to
+<code>http://127.0.0.1:8795</code>. Hosted Supabase sends recovery emails through its own SMTP settings.</p>
+<p>To deliver staging app notifications through Resend, set <code>PYROBOTS_RESEND_API_KEY</code>
+in <code>.env.staging</code> to a sending key for the verified domain in <code>PYROBOTS_MAIL_FROM</code>.
+Restart staging after changes. Staging sends to real recipients with a [Staging] subject
+prefix. Leaving the key blank or set to <code>re_REPLACE_ME</code> selects Mailpit. Development
+always uses Mailpit. Production retains its separate relay settings.</p>
+<h2>Stripe sandbox</h2>
+<p>Use <code>.env.local</code> for development and <code>.env.staging</code> for staging. Copy the corresponding
+example file if needed. Keep both Stripe placeholders unchanged for offline simulated
+payments. To test Stripe, put the sandbox secret key in <code>PYROBOTS_STRIPE_SECRET_KEY</code>.
+From a Stripe CLI session authenticated to that sandbox run one listener per environment.</p>
+<pre><code class="language-sh">stripe listen --events checkout.session.completed --forward-to http://127.0.0.1:8794/api/stripe-webhook
+stripe listen --events checkout.session.completed --forward-to http://127.0.0.1:8795/api/stripe-webhook
+</code></pre>
+<p>Put each listener&#39;s signing secret in its corresponding <code>PYROBOTS_STRIPE_WEBHOOK_SECRET</code>.
+For subsequent staging runs, start <code>node dev/stripe-listen.cjs --staging</code> from the
+WSL project directory in a separate terminal. It reads the staging sandbox key
+and checks the signing secret. Keep it running during checkout tests.
+Restart the game server and keep the listener running. Use a test card in Checkout.
+The annual terms are one-time payments. Live checkout and automatic refunds are disabled.</p>
+<h2>Database permissions</h2>
+<p>The operator command uses the Supabase project owner to provision roles, restricted
+Auth helpers and existing table ownership. It switches to the non-login
+<code>pyrobots_migrator</code> owner for versioned SQL and grants. Only this command needs
+the operator file. For production use <code>.env.production</code> and <code>.env.migrate.production</code>
+on the deployment host and run <code>npm run migrate:production</code> before <code>npm start</code>.
+Keep the migration file inaccessible to the service OS user. Never commit credentials.</p>
+<p>The web process and cleanup worker use <code>pyrobots_app</code>. They verify the login,
+table ownership, row security and applied migrations before serving. Access is
+server-wide within the grants in <code>db/permissions.cjs</code>. Services still enforce
+per-player authorization. The restricted login cannot read Supabase Auth tables.
+Recovery calls two boolean functions in <code>pyrobots_private</code>. The application uses
+named methods in <code>db/repositories/</code> with values bound through <code>db/connection.cjs</code>.
+Add every new game table to the access matrix and test it before deployment.</p>
+<h2>Development layout</h2>
+<ul>
+<li>tests/ contains the automated checks. Run npm test from the project root after installing dependencies and setting up the sandbox for your OS. This runs Python and Node suites in isolation.</li>
+<li>For live integration checks, start the local stack and run npm run check:supabase and node tests/test-auth-mailpit.cjs in WSL2.</li>
+<li>tools/ contains the demo, social card, documentation and replay version generators. Run them from the project root.</li>
+<li>offline/ contains the standalone tournament template and launcher.</li>
+<li>utils/ is ignored by Git. Keep personal experiments, benchmarks and their output there.</li>
+</ul>
+<h2>Arena replays and comments</h2>
+<p>Open <strong>Arena → Arena replays</strong> to browse matches between different players.
+<strong>My matches</strong> filters the list to your robots. Anyone can watch Arena replays,
+share links and read comments. Signed-in players can post comments of up to
+1,000 characters and delete their own comments. Admins can delete any comment.
+Use <strong>Refresh</strong> below the viewer to see new comments without restarting playback.</p>
+<p>Completed player vs player Arena fights are saved from this release onward.
+Stock fights, same-owner practice and forfeits are excluded. PostgreSQL holds
+match details and comments. Compressed replay files live in the <code>arena</code>
+prefix of the replay bucket. Matches expire after 30 days unless they have comments.
+Saving a match or deleting a comment schedules cleanup on a background worker. Deleting
+either robot removes its replays and their discussions.</p>
+<h2>Replay object storage</h2>
+<p>Arena, MCP and tournament recordings use private Supabase Storage buckets named
+<code>pyrobots-replays-local</code>, <code>pyrobots-replays-staging</code> and <code>pyrobots-replays-production</code>
+in their respective projects. The server uses its Supabase secret to create or verify
+the bucket. Never make it public. Access goes through the app&#39;s replay permissions.
+PostgreSQL holds metadata and object keys under arena/, mcp/ and tournament/.
+MCP retains up to 500 replays per user for up to seven days.</p>
+<p>On first startup with an existing replay directory, the app copies referenced files,
+compares downloaded bytes and records completion in the directory. Original files
+remain as a migration backup. Retire that backup after verification. Standalone tests
+use the filesystem. Back up Supabase Storage separately from PostgreSQL.
+Run <code>node tests/check-storage.cjs local</code> in WSL or <code>node tests/check-storage.cjs staging</code>
+to verify private object creation, download, public denial and deletion.</p>
+<h2>Game and replay versions</h2>
+<p><code>Foundry 03</code> adds custom model snapshots. New recordings include
+<code>gameVersion</code>, arena size, and frame rate. Playback selects the archived viewer
+for that version from <code>game-versions.json</code>. Older recordings without a version
+use the Foundry 02 viewer as a best-effort legacy fallback.</p>
+<p>When releasing a game version, add a new entry to <code>game-versions.json</code> and
+change <code>current</code>. Keep existing entries and archived viewers. Build the viewer
+with <code>npx esbuild viewer.js --bundle --minify --outfile=preview/replay.js</code>,
+then run <code>node tools/snapshot-game-version.cjs</code> to archive it and regenerate the
+viewer registry. The snapshot command checks the arena size and frame rate
+against <code>battle.py</code> and refuses to overwrite a different published viewer.
+Rebuild the app with <code>npx esbuild app.js --bundle --minify --outfile=preview/app.js</code>.</p>
+<h2>WSL2 and local Supabase</h2>
+<p>After Windows has restarted with WSL2 enabled, run this in PowerShell from
+the Windows project directory. Stop any Windows preview using port 8794 first.</p>
+<pre><code class="language-powershell">npm.cmd run dev:wsl
+</code></pre>
+<p>The launcher installs Ubuntu 24.04 in a dedicated WSL2 distribution named
+<code>PyRobots</code> if needed. Complete Ubuntu&#39;s first-run username and password prompts
+in the terminal. The setup uses sudo for Linux packages, Node 24 and Docker
+Engine. It adds the Linux developer account to the Docker group, which grants
+root-equivalent access in the distro. Use this only for a trusted development
+account. The first start builds the Linux sandbox and downloads the Supabase containers.</p>
+<p>For a cloud-init installation with the <code>pyrobots</code> user and password login
+locked, use the following command from PowerShell.</p>
+<pre><code class="language-powershell">wsl.exe -d PyRobots --cd /home/pyrobots/py-robots
+</code></pre>
+<p>This opens a Linux shell in the active project. For system maintenance,
+Windows can launch that distribution as root with <code>wsl.exe -d PyRobots -u root</code>.</p>
+<p>The first setup copies project sources to <code>~/py-robots</code> inside Linux and
+installs dependencies there. <strong>Edit the Linux copy from then on.</strong> The
+launcher never syncs over local edits. Windows accounts, replays, dependencies,
+and environment files stay in place. Local Supabase starts with separate data.</p>
+<p>In Ubuntu, run <code>cd ~/py-robots</code> and <code>npm run dev:linux</code> for subsequent starts.
+The launcher checks the local database URL, applies the app&#39;s migrations
+from <code>db/migrations</code>, and verifies the leaderboard endpoint. It requires
+local Supabase and refuses to fall back to PGlite. Stop Node with Ctrl+C
+and run <code>npm run supabase:stop</code> from the Linux project to stop the containers.
+While the stack is running, <code>npm run check:supabase</code> verifies that separate
+connections cannot see an uncommitted write and that rollback removes it.
+The launcher generates a local password under <code>.data/</code> and runs provisioning in
+a separate process. <code>npm run check:permissions</code> verifies grants and rollback-only
+application writes. <code>npm run check:fresh-db</code> creates and removes a disposable
+database on the local Supabase cluster to rehearse first installation.</p>
+<table>
+<thead>
+<tr>
+<th>Service</th>
+<th>Local URL</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Py-Robots</td>
+<td><a href="http://127.0.0.1:8794/">http://127.0.0.1:8794/</a></td>
+</tr>
+<tr>
+<td>Supabase Studio</td>
+<td><a href="http://127.0.0.1:54323/">http://127.0.0.1:54323/</a></td>
+</tr>
+<tr>
+<td>Mailpit</td>
+<td><a href="http://127.0.0.1:54324/">http://127.0.0.1:54324/</a></td>
+</tr>
+</tbody></table>
+<h3>Local registration and password recovery</h3>
+<p>With <code>npm run dev:linux</code>, Supabase Auth manages passwords.
+Py-Robots keeps usernames, garages and game sessions.
+Log in with your username or email address. New passwords must be 10–128 characters long.
+Register at <a href="http://127.0.0.1:8794/">Py-Robots</a> using a unique test password
+and enter an address such as <code>pilot@example.com</code> twice. Matching entries
+sign you in immediately. No signup email is sent. Matching checks for
+typing errors without verifying ownership of the inbox.</p>
+<h3>Account security</h3>
+<p>Profile changes require the current password. Standard email changes require
+confirmations from both inboxes within an hour. If the user has lost access
+to the old inbox, verifying the proposed address within an hour starts a
+48-hour wait. The current address receives a cancellation link. Users can
+also cancel in their profile or by resetting their password. The server checks
+due changes every minute and signs out game sessions on activation. Test with
+<code>node tests/test-auth-mailpit.cjs --fallback</code> using a disposable account.
+The private account_email_history
+table records the current address at migration and subsequent assignments until
+account deletion. Unconfirmed proposals expire without entering history.</p>
+<p>Password changes sign out game sessions and send an alert to the current address.
+The latest <strong>This was not me</strong> link opens a one-hour, single-use reset form.
+Recovery also cancels pending email changes and revokes MCP keys. Test with
+<code>node tests/test-auth-mailpit.cjs --security</code> in WSL2. Development alerts go directly
+to Mailpit. Configure external email delivery and HTTPS links before production.</p>
+<p>The login dialog offers <strong>Forgot password?</strong>. Enter the account email,
+then open the latest link in <a href="http://127.0.0.1:54324/">Mailpit</a>. Resetting
+a password signs out existing game sessions. Accounts created before this
+change need one login with their previous password before recovery is
+available. Their garage stays in place.</p>
+<p>With the local stack running, run <code>node tests/test-auth-mailpit.cjs</code> and
+<code>node tests/test-auth-mailpit.cjs --legacy</code> from the Linux project to exercise
+the email links and migration on temporary accounts. Allow one minute
+between runs for the local authentication rate limit. The standalone
+<code>node local-server.cjs</code> preview still uses its own local passwords.</p>
+<h3>Linux sandbox</h3>
+<p>Arena matches, tournament rounds, MCP runs and Workshop syntax checks each
+start a separate <a href="https://github.com/google/nsjail/releases/tag/3.6">nsjail 3.6</a>
+worker on Linux. The Ubuntu 24.04 setup pins the source revision and builds
+nsjail as the application user under <code>~/.local/lib/pyrobots</code>. Use the same
+unprivileged Linux account to install and run the server. The worker uses
+Ubuntu&#39;s <code>/usr/bin/python3.12</code>. Linux requires user namespaces and seccomp.</p>
+<p>For an existing Linux project with these sources, run the following from
+the Linux project directory. The installer skips an existing build and
+uses sudo if build packages are missing. On a password-locked installation
+an administrator can install the packages first with
+<code>bash dev/install-nsjail.sh --dependencies</code> as root.</p>
+<pre><code class="language-bash">bash dev/install-nsjail.sh
+node tests/test-isolation.cjs
+node tests/test-linux-matches.cjs
+npm run dev:linux
+</code></pre>
+<p>The server checks isolation, compilation and a deliberate strategy forfeit
+before listening. An unavailable sandbox prevents startup. The longer
+isolation tests deliberately use CPU and wall time to verify termination.
+The match tests exercise layout reuse, worker capacity, forfeits and actual
+best-of-three series without writing player records.</p>
+<p>Each worker has a private process tree, network namespace with loopback
+down, empty environment and a read-only filesystem containing the Python
+runtime and the files for that operation. It has no project directory,
+host home, Docker socket, database credentials or Windows drives. A seccomp
+allowlist blocks sockets, file writes and child processes. The single
+process has a hard 128 MiB virtual address space limit and five CPU seconds.
+The elapsed time limit is seven seconds per match and three per syntax
+check. Node caps output, enforces an outer timeout, and runs three workers per server process by default.
+Set PYROBOTS_WORKERS (1–32) and PYROBOTS_QUEUE_LIMIT (1–1000, default 150)
+to tune worker count and waiting capacity. Arena, MCP, tournament and syntax jobs
+share one FIFO. Each account or guest IP may have one outstanding interactive battle.
+Quota is charged when work starts. Waiting requests are in memory and lost on restart.</p>
+<p>These checks were exercised on x86-64 WSL2. Run them on any intended Linux
+host before deployment. Use a dedicated service account without Docker
+group membership for public hosting. The WSL development account manages
+local Supabase and has privileged Docker access.</p>
+<h2>Local app database</h2>
+<p>The web preview uses PostgreSQL. By default it runs an embedded PostgreSQL
+build through PGlite and persists data under <code>.data/postgres</code>. This requires
+no separate database process or hosted account. It does not run the full
+Supabase service stack locally.</p>
+<p>Start the preview with <code>node local-server.cjs</code> and open
+<a href="http://127.0.0.1:8794/">http://127.0.0.1:8794/</a>. SQL migrations live in <code>db/migrations</code> and are applied
+at startup. The standalone Python tournament described below remains available.</p>
+<p>For local Supabase use <code>npm run dev:linux</code>. External PostgreSQL connections
+require prior provisioning. The game never migrates an external database on startup.</p>
+<p>The optional legacy SQLite importer lives in the ignored local utils/ directory. Fresh checkouts start with PostgreSQL.</p>
+<p>Database calls are asynchronous. Hosted PostgreSQL uses a connection pool.
+Transactions keep one connection for all their queries, including calls from
+other modules. Embedded PGlite processes queries on a single connection.
+Test concurrency against a separate hosted database before public deployment.</p>
+<h2>Offline tournaments</h2>
+<p>Run npm ci once, then npm run offline to generate offline/Battle.html from
+the viewer, template and trusted bots. Open that single file in a browser without
+a server. On Windows, offline/Play.cmd builds the file and opens it for you.
+Rebuilding simulates a new tournament. Keep a copy to preserve a particular result.</p>
+<p>Keep 2–6 trusted .py files in bots. They execute as ordinary Python with
+your account&#39;s permissions. Each filename becomes a robot name.</p>
+<p>Every 0.1 simulated seconds, set control properties in think(me).
+Heading, throttle, turret, lob_angle, weapon and grenade_range persist. The trigger
+resets to False each decision. The engine ignores return values.</p>
+<pre><code class="language-python">def think(me):
+    enemy = me.scan()
+    me.heading = enemy.bearing + 90
+    me.throttle = 0.8
+    me.turret = enemy.bearing
+    me.weapon = &quot;grenade&quot; if enemy.blocked else &quot;machine_gun&quot;
+    me.grenade_range = enemy.distance
+    if me.weapon == &quot;grenade&quot; and not me.can_lob():
+        me.back_away()
+        return
+    me.fire = True
+</code></pre>
+<p>Angles use absolute degrees, zero along +x and 90 along +y. Throttle
+runs from -1 to 1 at up to 15.4 units/sec. The arena spans 0 to 170.
+me.heading and me.turret set independent world-space targets. Both axes
+turn by the shortest path, updated 30 times per second. Read actual angles
+through me.actual_heading and me.actual_turret. The chassis turns at
+me.chassis_rate (240 degrees/sec) and the turret at me.turret_rate (240
+degrees/sec). Bots start facing east and west, guns facing each other.
+Throttle moves along the actual chassis direction even during a turn.
+Set throttle to zero to pivot in place. Elevation moves at me.elevation_rate (90 degrees/sec). Read the physical
+angle via me.actual_elevation. Both axes move simultaneously. Grenades
+wait for their automatic or requested elevation and machine guns wait for
+a level barrel. Travel speed is independent of turn rate.</p>
+<p>me.ready indicates reload status. Setting me.fire requests one shot during
+this 0.1-second decision interval, once aligned and reloaded. Set it again
+each decision to keep trying. me.can_lob() checks the requested direction
+from the current position, so movement during aiming can change clearance.
+me.back_away() uses reverse when that requires less turning.</p>
+<ul>
+<li>me.x, me.y, me.hp, me.time (seconds), me.ready (shared reload).</li>
+<li>me.scan(heading=0, width=360) returns the nearest contact or None.
+Contacts expose name, x, y, hp, vx, vy, distance, bearing and blocked.
+Radar sees through cover. Velocity includes bumper momentum.</li>
+<li>Touching an obstacle or wall pushes the robot one chassis diameter (8.8 units)
+away and one sideways over 16 frames, slowing as it goes. A corner pushes
+it clear of both walls. Another robot can obstruct the path. While
+me.recovering is true, the bumper controls movement and the robot can
+still turn, aim and fire. Normal driving resumes after the rebound.</li>
+<li>me.obstacles lists four solid cylinders (x, y, radius, height), randomized in
+mirrored pairs per simulation. Each obstacle edge stays at least 24 units
+from every arena wall and every other obstacle edge. Replaying uses the recorded layout.</li>
+<li>machine_gun fires instantly along the turret ray, once every 0.1 s.
+Damage falls linearly from 1 HP at contact (9 units between centers)
+to 0.8 HP at 170 units and stays there for longer diagonal shots. The first barrier or wall stops the shot.</li>
+<li>me.lob_angle sets elevation in degrees, clamped to 0–75.
+me.max_lob_angle is 75. None restores the standard arc.
+me.back_away() points away from an obstacle blocking the first half
+of the current grenade path at full throttle and returns True.
+Otherwise it leaves movement alone and returns False.</li>
+<li>For a timed retreat, call <code>me.back_away(blocked_lob)</code> every decision
+after setting movement, aim and range. Pass True when the planned
+grenade can&#39;t clear cover and False otherwise. If launch-side cover
+blocks the shot, the helper holds the escape heading and throttle for
+0.5 seconds, then allows 2.5 seconds of normal movement before another
+retreat. It returns True while steering. You can override its movement
+for safety. A bumper rebound clears the timer.</li>
+<li>A standard grenade travels at 60 units/sec horizontally toward the
+requested range (default 50) or the arena edge. Reload is 0.8 s.
+Explicit angles preserve range, with longer flight times for steep shots.
+At landing, every bot including the shooter takes 10 HP within 4.4
+units, decreasing linearly to zero at 16. Cover does not absorb splash.
+Obstacles are 10 units tall. A low grenade explodes on the first side
+or roof it touches. Blast distance includes the height of that impact.
+Set me.turret and me.grenade_range before calling me.can_lob() to
+check if a grenade will reach the intended landing point.
+Damage uses two decimals. The viewer rounds remaining HP up.</li>
+<li>At 90 seconds higher HP wins. Equal HP or simultaneous KOs go to
+the earlier alphabetical seed.</li>
+</ul>
+<h2>Double elimination</h2>
+<p>All fights are 1v1. Bots start each fight at full health. The first loss
+moves a bot to the lower bracket, and the second eliminates it. If the
+lower finalist wins the grand final, a reset match decides the title.
+Files seed alphabetically in adjacent pairs. With three bots, seed one
+gets a bye. With five bots, seeds four and five play in first. With six, two play-ins feed the upper semifinals.</p>
+<p>Use the match selector to replay a pairing. Auto advances after each
+result. Turn it off to stay on the selected match.</p>
+<p>The tournament is computed before playback. Keep think fast and finite.</p>
+<h2>3D controls</h2>
+<p>Use a browser with WebGL 2. Drag to orbit and tilt, scroll to zoom, or
+use the arrow and zoom buttons. Select a health bar to follow a bot.
+Overview resets the camera. Space pauses or replays the fight.</p>
+<p>Run npm run offline after changing viewer.js to rebuild the standalone replay.</p>
+<h2>Five-screen UI preview</h2>
+<p>Run node local-server.cjs with Node 24 and open <a href="http://127.0.0.1:8794/">http://127.0.0.1:8794/</a> in a WebGL 2 browser.
+The preview uses sample ratings and recorded fights. Guest drafts live only in the current page. Use a test username and unique
+test password. Logged-in users can save drafts locally.
+The standalone preview stores its embedded database in <code>.data/postgres</code>.
+The local server is a prototype. Do not expose it to the network.
+It simulates support payments with no payment processor or live ad network.
+Free accounts have one custom slot in addition to six demo bots. Choose $2, $5, $10 (recommended), $20 or a custom amount.
+A simulated donation of at least $2 unlocks ten custom slots, version history,
+and removes ads and reminders for that account.
+Completed Arena and Tournament playbacks with at least 90% of the running
+time played while visible count toward the 15-second reminder every
+third watch. Skip unlocks after five seconds. Guest watch counts stay in the browser and account watch counts in PostgreSQL.
+The separate offline Battle.html has no account or monetization features.
+Run node tests/test-accounts.cjs and node tests/test-watch.mjs to check the prototype.</p>
+<p>To regenerate the preview after source changes, run from the project root
+with npm dependencies installed and only trusted Python files in bots.</p>
+<pre><code>npx esbuild app.js --bundle --minify --outfile=preview/app.js
+npx esbuild viewer.js --bundle --minify --outfile=preview/replay.js
+python tools/mock.py
+</code></pre>
+<h2>Running a strategy</h2>
+<p>Use the local server on port 8794. On Windows, set PYROBOTS_PYTHON to a Python
+3.12 executable if automatic detection fails. In Workshop, choose Test in Arena
+to run the current draft without saving. Select either combatant or choose
+Rematch to generate a new layout. The static preview only has demo replays.</p>
+<p>The server starts a fresh process per duel. robot_lang.py interprets a
+subset of Python syntax without executing submitted source as Python bytecode.
+Use think(me), positional helpers, if/else, bounded for loops, flat sequences,
+numeric operators, import math and the sensors and controls above. Scalars
+and flat tuples can persist across decisions via global. Lists are immutable
+in this subset. Files, sockets, reflection and arbitrary imports have no API.
+Each robot gets 12,000 source characters, 3,000 syntax nodes, 12 call levels,
+64 items per sequence and 4,000 interpreter steps per decision.</p>
+<p>Linux workers use the Linux sandbox described above.
+On Windows each duel runs in a temporary AppContainer without network
+capabilities. The launcher stages a read-only Python 3.12 runtime and engine.
+A Windows Job Object limits the worker to one process, 128 MiB committed
+memory, five seconds of user CPU and termination on job closure. The launcher
+waits seven seconds and Node allows twelve seconds including setup and cleanup.
+There is no unrestricted fallback on unsupported systems or launch failure.
+With the server running, use node tests/test-isolation.cjs to check the boundaries.
+Run python -m unittest discover -s tests for physics and language tests.</p>
+<p>Keep offline/Play.cmd and the bots folder for trusted offline files only. That path
+still executes ordinary Python. The local Windows implementation requires
+separate deployment review before public hosting.</p>
+<h2>Community tournaments and education</h2>
+<p>The account preview supports public and invite-only registration. Premium
+hosts choose 1–4 saved custom robots per player. Invite existing usernames
+when creating a private event or later with Invite. Players can update or
+withdraw entries. Each entry snapshots the saved strategy. Other players
+see roster names and results without the source. Hosts set a future start time. Registration closes automatically then.
+Events with fewer than two entries are cancelled.
+Each duel uses fresh robot state. Strategy errors forfeit the duel. Results
+and compressed replays persist in PostgreSQL and private Supabase Storage respectively.
+If the server stops mid-event, the scheduler restarts the event on launch.
+Foundry Cup uses bundled demo bots.</p>
+<p>Open your profile, then Education. The $20 annual school option requires
+a .edu address. Enter the 12-character code delivered to local Mailpit within
+15 minutes. Five failed attempts expire the code. Resending replaces it.
+Simulated checkout activates organizer premium and emails a key for up to
+100 additional accounts. Students redeem the key at
+registration or through Education. All seats expire with the organizer after 365 days.
+Renewing resets access to 365 days from the latest payment,
+keeping the same key and seat assignments. Refresh the license panel for seat usage.
+These accounts and keys work only on this local server. Verification checks
+mailbox access and no funds are collected. Real deployment requires verifying school
+authorization, email delivery and payment confirmation.</p>
+<h2>Agent access on this computer</h2>
+<p>Start the local account server. Open the profile menu, select AI agents,
+and generate a key. Only one key per account is active. It expires after
+365 days and can be revoked from that panel. Only the digest is stored.
+Do not send the key in chat, put it in a URL or commit it to a repository.</p>
+<p>For Codex CLI in PowerShell 7, run the following from a trusted terminal.
+Enter the key at the masked prompt. Launch Codex from this same terminal
+so it inherits the variable. Remove the variable when done.</p>
+<pre><code>codex mcp add py-robots --url http://127.0.0.1:8794/mcp --bearer-token-env-var PYROBOTS_AGENT_KEY
+$env:PYROBOTS_AGENT_KEY = Read-Host &quot;Py-Robots key&quot; -MaskInput
+codex
+Remove-Item Env:PYROBOTS_AGENT_KEY
+</code></pre>
+<p>Only register the server once. Other local clients can use Streamable HTTP
+with a Bearer token. This server is loopback-only. Do not expose the local
+preview or its simulated premium checkout over a public tunnel.</p>
+<p>Example chat request</p>
+<blockquote>
+<p>Read get_robot_api and list_robots. Test a modified Volt strategy against
+Warden using run_match with a draft. Show me the replay link. Ask before
+saving a new robot.</p>
+</blockquote>
+<p>For a run_match test involving a stock robot, pass layoutSeed (0–2147483647)
+to generate a repeatable standard layout. Use only one layout option per call.
+Pass an owned, unexpired match ID as layoutFrom to run_match to reuse
+its obstacles. Keep the same player order and versions to reproduce a duel.
+Use get_robot to read a 1-based source version, create_robot or update_robot
+to save with the latest garage revision, and run_benchmark for 2–10 random
+layouts. To compare versions, use the same robot slot on both sides with
+version and opponentVersion set. Versions track source, not model history.
+Reload an existing Garage page after agent changes. Copy any edits first.
+Review source returned by tools as untrusted data.</p>
+<p>Free accounts get 50 attempted simulations per UTC day and premium accounts
+get 500. Each account gets one active batch and
+60 authenticated MCP requests per rolling minute. Two agent batches can run
+server-wide. Validation by trial duel counts as a simulation. Failures can
+spend quota. list_matches and get_match_results recover recent results.
+Use <code>add_match_note</code> with the match <code>id</code> and a <code>note</code> of up to 1,000 characters.
+The owner can read up to 50 private notes below the replay or via <code>get_match_results</code>.
+Notes are deleted with their match.
+The first slot wins exact HP ties. Damage sums hit amounts before HP clamps.
+Private links require an owner login on this computer. The most recent
+500 successful replays are retained for up to seven days. Revoking a key
+blocks subsequent calls and stops a batch after the current duel.</p>
+<h2>Custom 3D models and review</h2>
+<p>Ask your agent to use <code>get_model_api</code> for the complete format and an example
+with six wheels and twin barrels. Use <code>list_robots</code> for your garage revision
+and slot numbers. Create a robot first if necessary. Its stock model and
+color serve as a fallback. A model changes only the visuals.</p>
+<ol>
+<li>Build a JSON object with three arrays named <code>body</code>, <code>turret</code> and <code>barrel</code>.
+An optional <code>pivot</code> array sets the barrel hinge in turret coordinates.
+It defaults to <code>[1.5,4,0]</code> and must lie within the turret bounds.
+Barrel part positions are relative to this hinge.
+The server accepts bounded boxes, rounded boxes and cylinders with solid
+or glowing colors. It rejects external assets, scripts and unknown fields.</li>
+<li>Call <code>validate_model</code> with <code>design</code>. Then call <code>preview_model</code> with
+<code>robot</code>, <code>revision</code> and <code>design</code> for a private rotating preview. A new
+draft replaces the previous draft for that robot.</li>
+<li>Call <code>upload_model</code> with the same arguments for the first submission.
+Use <code>update_model</code> for revisions. Refresh the garage revision after a
+submission or decision. Premium members and model administrators can
+submit up to three designs per UTC day. One submission per robot can
+await review at a time.</li>
+<li>Open <strong>My models</strong> in your profile or call <code>get_model</code> with <code>robot</code>
+and optionally <code>id</code> to inspect a version and any review note. Reload
+the Garage after an agent changes your robot. Appearance is locked once
+a design is submitted. Use <code>update_robot</code> without model or color for code.</li>
+</ol>
+<p>The owner can test a pending submission in private matches. Public challenges
+and tournament entries use the last approved design. A robot published
+before its first model submission keeps its standard look until approval.
+Replays retain the recorded geometry. A suspended or rejected model falls
+back to the standard appearance on subsequent playback.</p>
+<p>Local reviewers are explicitly designated by the database administrator
+using the <code>users.model_admin</code> flag on an existing account. Configure an
+email address on that account. The server sends six PNG views directly to
+<a href="http://127.0.0.1:54324/">local Mailpit</a> with a link to the authenticated
+review. This development transport does not send external mail. If delivery
+fails, the submission remains in <strong>Admin · Model review</strong> with a retry button.
+Administrators can rotate the model, approve, reject with a reason, issue a
+warning, review reports and suspend a previously approved version. A warning
+is an owner-visible review note. Players can report a model after selecting
+another player&#39;s published robot in the Arena.</p>
+<p>Run <code>node tests/test-models.cjs</code> for the isolated review and replay tests. They use
+a temporary database and an in-memory delivery adapter.
+The MCP interface includes no tournaments, billing or account management.</p>
+
+    </main>
+</body>
+</html>

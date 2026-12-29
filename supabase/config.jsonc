@@ -1,0 +1,28 @@
+// Configure the local database, authentication and Mailpit services used in WSL2.
+{
+    "$schema": "https://supabase.com/schemas/config/v1.json",
+    "project_id": "py-robots",
+    "api": {
+        "enabled": true,
+        "port": 54321,
+        // Only the Node server should access the app's tables in public.
+        "schemas": ["graphql_public"],
+        "extra_search_path": ["extensions"],
+        "auto_expose_new_tables": false
+    },
+    "db": {
+        "port": 54322,
+        "shadow_port": 54320,
+        "major_version": 17,
+        "seed": { "enabled": false }
+    },
+    "studio": { "enabled": true, "port": 54323, "api_url": "http://127.0.0.1" },
+    "local_smtp": { "enabled": true, "port": 54324 },
+    "auth": {
+        "enabled": true,
+        "site_url": "http://127.0.0.1:8794",
+        "email": { "enabled": true, "enable_confirmations": false }
+    },
+    "analytics": { "enabled": false },
+    "edge_runtime": { "enabled": false }
+}

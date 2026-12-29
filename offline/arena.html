@@ -1,0 +1,255 @@
+<!doctype html>
+<!-- Template for a self-contained tournament. The builder embeds match frames and the 3D viewer. -->
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width,initial-scale=1" />
+        <title>Py-Robots | Foundry 02</title>
+        <style>
+            * {
+                box-sizing: border-box;
+            }
+            body {
+                margin: 0;
+                background: #080e18;
+                color: #eef4ff;
+                font:
+                    15px Segoe UI,
+                    sans-serif;
+            }
+            main {
+                height: 100dvh;
+                display: flex;
+                flex-direction: column;
+                min-height: 420px;
+            }
+            header,
+            footer,
+            aside,
+            article,
+            button,
+            nav {
+                display: flex;
+                align-items: center;
+                gap: 12px;
+            }
+            header,
+            footer,
+            aside {
+                padding: 12px 2vw;
+            }
+            strong {
+                font-size: 22px;
+                letter-spacing: -1px;
+            }
+            b {
+                color: #acff54;
+            }
+            small,
+            time,
+            button {
+                font:
+                    bold 13px Consolas,
+                    monospace;
+                letter-spacing: 1px;
+            }
+            small {
+                color: #9cacbf;
+            }
+            time {
+                margin-left: auto;
+                font-size: 19px;
+            }
+            #stage {
+                position: relative;
+                flex: 1;
+                min-height: 0;
+                background: radial-gradient(#223654, #070d16);
+                overflow: hidden;
+            }
+            canvas {
+                width: 100%;
+                height: 100%;
+                cursor: grab;
+                touch-action: pan-y;
+            }
+            canvas:active {
+                cursor: grabbing;
+            }
+            nav,
+            #hint,
+            #result {
+                position: absolute;
+                top: 12px;
+                right: 2vw;
+                gap: 5px;
+            }
+            #hint {
+                left: 2vw;
+                right: auto;
+                top: auto;
+                bottom: 8px;
+                pointer-events: none;
+            }
+            #result {
+                top: 50%;
+                left: 50%;
+                right: auto;
+                transform: translate(-50%, -50%);
+                font-size: 22px;
+                background: #071020ed;
+                color: #acff54;
+            }
+            aside {
+                gap: 8px;
+                padding-bottom: 0;
+            }
+            article {
+                flex: 1;
+                padding: 10px;
+                background: #131c2a;
+                border-left: 3px solid var(--c);
+                cursor: pointer;
+                min-width: 0;
+            }
+            section {
+                flex: 1;
+                overflow: hidden;
+                text-overflow: ellipsis;
+            }
+            i {
+                display: block;
+                height: 4px;
+                background: #303a4c;
+                margin-top: 6px;
+            }
+            u {
+                display: block;
+                height: 100%;
+                background: var(--c);
+            }
+            em {
+                font: bold 17px Consolas;
+                color: var(--c);
+            }
+            button {
+                border: none;
+                background: #202c40;
+                color: white;
+                cursor: pointer;
+                padding: 10px 14px;
+                border-radius: 5px;
+            }
+            button:hover,
+            article:hover {
+                background: #334963;
+            }
+            #play {
+                background: #acff54;
+                color: #102009;
+                width: 90px;
+                justify-content: center;
+            }
+            input {
+                flex: 1;
+                min-width: 30px;
+                accent-color: #acff54;
+            }
+            @media (max-width: 700px) {
+                small {
+                    display: none;
+                }
+                article {
+                    padding: 5px;
+                    gap: 3px;
+                }
+                em {
+                    font-size: 12px;
+                }
+                body {
+                    font-size: 12px;
+                }
+                button {
+                    padding: 8px;
+                }
+            }
+            #round {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                padding: 0 2vw 8px;
+            }
+            select {
+                min-width: 0;
+                flex: 1;
+                background: #172639;
+                color: white;
+                padding: 8px;
+                border: 1px solid #334963;
+                border-radius: 5px;
+                font: 600 14px Segoe UI;
+            }
+            #round button {
+                padding: 8px;
+            }
+            #result {
+                white-space: nowrap;
+                font-size: clamp(13px, 3vw, 22px);
+            }
+            @media (max-width: 520px) {
+                #auto {
+                    font-size: 11px;
+                }
+                #round {
+                    gap: 3px;
+                }
+            }
+        </style>
+    </head>
+    <body>
+        <main>
+            <header>
+                <strong>
+                    <b>///</b>
+                    PY-ROBOTS
+                </strong>
+                <small>FOUNDRY 02 &nbsp; / &nbsp; ARENA_SIZE × ARENA_SIZE</small>
+                <time></time>
+                <small id="statusText"></small>
+            </header>
+            <div id="round">
+                <small>DOUBLE ELIMINATION</small>
+                <button id="prev" aria-label="Previous match">‹</button>
+                <select id="match" aria-label="Tournament matches"></select>
+                <button id="next" aria-label="Next match">›</button>
+                <button id="auto">Auto on</button>
+            </div>
+            <div id="stage">
+                <canvas></canvas>
+                <small id="hint">DRAG ARENA TO ORBIT · SHIFT + SCROLL TO ZOOM</small>
+                <nav>
+                    <button id="left">↶</button>
+                    <button id="right">↷</button>
+                    <button id="minus">−</button>
+                    <button id="plus">+</button>
+                    <button id="home">Overview</button>
+                </nav>
+                <button id="result" style="display: none"></button>
+            </div>
+            <aside></aside>
+            <footer>
+                <button id="play">PAUSE</button>
+                <button id="reset" title="Restart this saved replay">↺ Restart replay</button>
+                <input aria-label="Battle timeline" type="range" value="0" />
+                <button id="rate">1×</button>
+            </footer>
+        </main>
+        <script>
+            window.arenaSize = ARENA_SIZE
+            window.battle = /*DATA*/
+        </script>
+        <script>
+            /*VIEWER*/
+        </script>
+    </body>
+</html>

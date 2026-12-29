@@ -1,0 +1,24 @@
+{
+    "current": "foundry-04",
+    "legacy": "foundry-02",
+    "versions": {
+        "foundry-04": {
+            "label": "Foundry 04",
+            "arenaSize": 170,
+            "framesPerSecond": 30,
+            "viewer": "versions/foundry-04/replay.js"
+        },
+        "foundry-03": {
+            "label": "Foundry 03",
+            "arenaSize": 170,
+            "framesPerSecond": 30,
+            "viewer": "versions/foundry-03/replay.js"
+        },
+        "foundry-02": {
+            "label": "Foundry 02",
+            "arenaSize": 170,
+            "framesPerSecond": 30,
+            "viewer": "versions/foundry-02/replay.js"
+        }
+    }
+}

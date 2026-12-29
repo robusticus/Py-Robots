@@ -1,0 +1,60 @@
+<!doctype html>
+<!-- Load the game shell, shared navigation and dialogs before the web app starts. -->
+<html lang="en">
+    <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Py-Robots • Garage</title>
+    <meta
+        name="description"
+        content="Code your robot and watch it compete in the Py-Robots 3D arena."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Py-Robots | Code your bot. Enter the arena." />
+    <meta
+        property="og:description"
+        content="Meet Baddie, a custom purple mech in the Py-Robots 3D combat arena."
+    />
+    <meta property="og:url" content="__PUBLIC_BASE_URL__/" />
+    <meta property="og:image" content="__PUBLIC_BASE_URL__/social-card.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+        property="og:image:alt"
+        content="Baddie, a purple mech with a shoulder cannon and sword arm, on a lit platform."
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Py-Robots | Code your bot. Enter the arena." />
+    <meta name="twitter:description" content="Meet Baddie in the Py-Robots 3D combat arena." />
+    <meta name="twitter:image" content="__PUBLIC_BASE_URL__/social-card.png" />
+    <meta name="twitter:image:alt" content="Baddie on the Py-Robots display platform." />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="stylesheet" href="style.css" />
+    <header>
+        <div class="brand-block">
+            <a class="brand" href="#garage">
+                <svg viewBox="0 0 42 36">
+                    <path
+                        fill="#bbfa50"
+                        d="M0 32 11 4h29l-7 17H17l3-7h8l1-3H17L9 32zM13 32l3-8h12l-3 8z"
+                    />
+                </svg>
+                PY-ROBOTS
+            </a>
+            <!-- environment badge -->
+        </div>
+        <nav></nav>
+        <div class="account"></div>
+    </header>
+    <main></main>
+    <section id="sponsor" hidden>
+        <small>ADVERTISEMENT</small><button data-do="support">Support Py-Robots</button>
+    </section>
+    <footer class="site-footer">
+        Copyright (c) 2026 <a href="https://pathcastai.com" target="_blank" rel="noopener noreferrer">PathCast AI</a>, All Rights Reserved ·
+        <a href="/eula-2026-12-26-v1.html">EULA</a>
+        · <button type="button" data-do="contact">Contact support</button>
+    </footer>
+    <dialog></dialog>
+    <div role="status" id="toast"></div>
+    <script src="demo.js"></script>
+    <script src="app.js"></script>
+</html>
