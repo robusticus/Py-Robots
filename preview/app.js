@@ -3833,7 +3833,7 @@ void main() {
  <p>Annual support in USD \xB7 $2 minimum<br><b class="green">$10 recommended</b></p>
  <div class="amounts" role="group" aria-label="Donation amount">
  ${e.map(l=>'<button type="button" value="'+l+'">$'+l+"</button>").join("")}
- <button type="button" value="custom">Custom</button></div>
+ <button type="button" value="custom">Custom Amount</button></div>
  <label id="customAmount">Custom amount in USD<input type="number" inputmode="decimal" name="amount" min="2" step="0.01" placeholder="2.00" required></label>
  <p class="fine">Premium lasts 365 days from your latest donation. Unused days don\u2019t carry over.</p>
  ${eu()}

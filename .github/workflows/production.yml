@@ -1,0 +1,35 @@
+# Production polls for a successful push run on the exact main commit.
+name: Production checks
+on:
+    push:
+        branches: [main]
+    pull_request:
+        branches: [main]
+permissions:
+    contents: read
+jobs:
+    verify:
+        runs-on: ubuntu-24.04
+        timeout-minutes: 12
+        steps:
+            - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+              with:
+                  persist-credentials: false
+            - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238
+              with:
+                  node-version: 24
+                  package-manager-cache: false
+            - run: npm ci --ignore-scripts --no-audit --no-fund
+            - name: Verify the published browser bundle
+              run: |
+                  node_modules/.bin/esbuild app.js --bundle --minify --outfile=preview/app.js
+                  git diff --exit-code --stat -- preview/app.js
+            - name: Test simulation, language restrictions and packaged SDK
+              run: python3.12 -B -m unittest discover -s tests
+            - name: Test server boundaries, payments, queue and email
+              run: |
+                  for suite in database-boundary production-services queue resend; do
+                      node "tests/test-$suite.cjs"
+                  done
+            - name: Check deployment script
+              run: bash -n dev/deploy.sh
