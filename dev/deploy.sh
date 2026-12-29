@@ -36,7 +36,7 @@ idle || exit 0
 stage=$(mktemp -d /opt/pyrobots/releases/.build.XXXXXXXX)
 trap 'if [[ $stage == /opt/pyrobots/releases/.build.* ]]; then rm -rf -- "$stage"; fi' EXIT
 chown pybuild:pybuild "$stage"
-build() { runuser -u pybuild -- env -i HOME=/var/cache/pybuild PATH="$PATH" "$@"; }
+build() { /usr/sbin/runuser -u pybuild -- env -i HOME=/var/cache/pybuild PATH="$PATH" "$@"; }
 git -C app archive "$sha" | build tar -xf - -C "$stage"
 (cd "$stage"; build npm ci --omit=dev --ignore-scripts --no-audit --no-fund)
 chown -hR root:root "$stage"
