@@ -15,14 +15,22 @@ const env = {
     PYROBOTS_SERVICE_KEY: 'test',
     PYROBOTS_REPLAY_DIR: path.resolve('.data'),
     PYROBOTS_IP_SECRET: 'a'.repeat(40),
-    PYROBOTS_MAIL_URL: 'https://mail.example.com/send',
-    PYROBOTS_MAIL_TOKEN: 'test',
+    PYROBOTS_RESEND_API_KEY: 're_' + 'x'.repeat(20),
+    PYROBOTS_STRIPE_SECRET_KEY: 'sk_live_' + 'x'.repeat(20),
+    PYROBOTS_STRIPE_WEBHOOK_SECRET: 'whsec_' + 'x'.repeat(20),
     PYROBOTS_MAIL_FROM: 'test@example.com',
 }
 assert.throws(() => config({ PYROBOTS_ENV: 'production' }))
 assert.throws(() => config({ ...env, PYROBOTS_PUBLIC_URL: 'http://example.com' }))
 assert.throws(() => config({ ...env, PYROBOTS_ENV: 'development', NODE_ENV: 'production' }))
 const prod = config(env)
+assert(prod.resend)
+assert.equal(prod.mailUrl, 'https://api.resend.com/emails')
+for (const field of ['RESEND_API_KEY', 'MAIL_FROM', 'STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET'])
+    assert.throws(() => config({ ...env, ['PYROBOTS_' + field]: '' }))
+assert.throws(() => config({ ...env, PYROBOTS_STRIPE_SECRET_KEY: 'sk_test_' + 'x'.repeat(20) }))
+for (const mode of ['development', 'staging'])
+    assert.throws(() => config({ ...env, PYROBOTS_ENV: mode }), /Live keys are forbidden/)
 assert.throws(() => prod.guest({ headers: {} }))
 const req = { socket: { remoteAddress: '127.0.0.1' }, headers: { 'x-real-ip': '192.0.2.4' } }
 assert.notEqual(prod.guest(req), config({}).guest(req))

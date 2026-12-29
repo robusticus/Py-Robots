@@ -1,7 +1,7 @@
 // Forward local sandbox events without exposing either credential in process arguments or logs.
 const { spawn } = require('node:child_process')
 const { existsSync } = require('node:fs')
-const stripe = require('../stripe-sandbox.cjs')
+const stripe = require('../stripe-payments.cjs')
 const staging = process.argv.includes('--staging')
 const settings = staging && require('node:util').parseEnv(require('node:fs').readFileSync(
     process.env.WSL_DISTRO_NAME ? '/mnt/c/Py-Robots/.env.staging' : '.env.staging', 'utf8'))

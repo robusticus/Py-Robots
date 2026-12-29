@@ -52,7 +52,7 @@ Generate it offline from the migrations with `node tools/render-schema.cjs`.
 
 Development settings are for local use. Before opening registration, configure
 isolated credentials, TLS, sandbox resource limits, backups and monitoring.
-Stripe checkout currently supports sandbox payments only.
+Production uses live Stripe Checkout. Local and staging reject live keys.
 Guest fights use a shared 50-per-IP allowance per UTC day, enforced by the server.
 Only the loopback reverse proxy supplies client addresses in production.
 
@@ -83,7 +83,7 @@ To deliver staging app notifications through Resend, set `PYROBOTS_RESEND_API_KE
 in `.env.staging` to a sending key for the verified domain in `PYROBOTS_MAIL_FROM`.
 Restart staging after changes. Staging sends to real recipients with a [Staging] subject
 prefix. Leaving the key blank or set to `re_REPLACE_ME` selects Mailpit. Development
-always uses Mailpit. Production retains its separate relay settings.
+always uses Mailpit. Production requires Resend and omits the staging prefix.
 
 ## Stripe sandbox
 
@@ -102,7 +102,28 @@ For subsequent staging runs, start `node dev/stripe-listen.cjs --staging` from t
 WSL project directory in a separate terminal. It reads the staging sandbox key
 and checks the signing secret. Keep it running during checkout tests.
 Restart the game server and keep the listener running. Use a test card in Checkout.
-The annual terms are one-time payments. Live checkout and automatic refunds are disabled.
+The annual terms are one-time payments. Automatic refunds are disabled.
+
+## Production email and checkout
+
+On the Linux host, copy `.env.example` to the ignored `.env.production` and restrict
+the file to the service account. Set `PYROBOTS_PUBLIC_URL` to your public HTTPS origin.
+Keep production Supabase, Resend and Stripe credentials separate from staging.
+
+- Set `PYROBOTS_RESEND_API_KEY` to a production sending key and
+  `PYROBOTS_MAIL_FROM` to a sender on its verified domain. Configure Auth SMTP
+  and recovery redirects separately in production Supabase.
+- Set `PYROBOTS_STRIPE_SECRET_KEY` to the live server key. In Stripe live mode,
+  register `/api/stripe-webhook` on that HTTPS origin for `checkout.session.completed`.
+  Put that endpoint's signing secret in `PYROBOTS_STRIPE_WEBHOOK_SECRET`.
+  Preserve the raw request body and Stripe-Signature header through the proxy.
+- The server checks credential format at startup. A signing secret has no mode
+  indicator. Verify delivery with the live endpoint before opening checkout.
+  A browser return alone cannot grant access. The signed session must match the
+  environment, stored order, currency and amount. Duplicate deliveries are ignored.
+
+The legacy table name `sandbox_orders` is retained in each isolated database.
+Production payments are recorded as real revenue in `support_events`.
 
 ## Database permissions
 

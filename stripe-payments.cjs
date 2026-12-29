@@ -1,15 +1,18 @@
-// Use hosted test checkout. Only a verified paid session can credit its original account once.
+// Use environment-bound Stripe Checkout. Only a verified paid session can credit its original account once.
 const repository = require('./db/repositories/payments.cjs')
 const Stripe = require('stripe')
 const fs = require('node:fs')
 const path = require('node:path')
-function settings(env) {
+function settings(env, live = false) {
     const key = env.PYROBOTS_STRIPE_SECRET_KEY
     const signing = env.PYROBOTS_STRIPE_WEBHOOK_SECRET
-    if ((!key || key === 'sk_test_REPLACE_ME') && (!signing || signing === 'whsec_REPLACE_ME'))
+    if (!live && (!key || key === 'sk_test_REPLACE_ME') && (!signing || signing === 'whsec_REPLACE_ME'))
         return null
-    if (!/^sk_test_[A-Za-z0-9]{12,}$/.test(key) || !/^whsec_[A-Za-z0-9]{12,}$/.test(signing))
-        throw Error('Set both Stripe sandbox keys. Live keys are forbidden.')
+    const pattern = live ? /^sk_live_[A-Za-z0-9]{12,}$/ : /^sk_test_[A-Za-z0-9]{12,}$/
+    if (!pattern.test(key) || !/^whsec_[A-Za-z0-9]{12,}$/.test(signing))
+        throw Error(live
+            ? 'Production requires a live Stripe secret key and endpoint signing secret.'
+            : 'Set both Stripe sandbox keys. Live keys are forbidden.')
     return { key, signing }
 }
 function localSettings() {
@@ -22,8 +25,16 @@ function localSettings() {
         fs.existsSync(file) ? require('node:util').parseEnv(fs.readFileSync(file, 'utf8')) : {},
     )
 }
-function payments(db, cfg, secrets, deliver, stripe = new Stripe(secrets.key)) {
-    const scope = cfg.staging ? 'staging' : 'local'
+function payments(db, cfg, secrets, deliver, stripe) {
+    const live = cfg.production === true
+    const scope = live ? 'production' : cfg.staging ? 'staging' : 'local'
+    if (!settings({
+        PYROBOTS_STRIPE_SECRET_KEY: secrets.key,
+        PYROBOTS_STRIPE_WEBHOOK_SECRET: secrets.signing,
+    }, live)) throw Error('Missing Stripe credentials.')
+    stripe ??= new Stripe(secrets.key)
+    const matchesMode = session => session?.livemode === live &&
+        typeof session.id === 'string' && session.id.startsWith(live ? 'cs_live_' : 'cs_test_')
     async function checkout(name, input, send) {
         const { kind, cents } = input
         if (
@@ -60,8 +71,8 @@ function payments(db, cfg, secrets, deliver, stripe = new Stripe(secrets.key)) {
             success_url: cfg.origin + '/?checkout={CHECKOUT_SESSION_ID}',
             cancel_url: cfg.origin + '/?checkout=cancel',
         })
-        if (session.livemode !== false || !session.id.startsWith('cs_test_'))
-            throw Error('Expected test checkout')
+        if (!matchesMode(session) || session.metadata?.pyrobots !== scope)
+            throw Error('Unexpected Stripe checkout environment.')
         await repository.createOrder(db, session.id, name, kind, cents)
         return send(200, { url: session.url })
     }
@@ -72,10 +83,10 @@ function payments(db, cfg, secrets, deliver, stripe = new Stripe(secrets.key)) {
         } catch {
             return send(400, { error: 'Invalid signature' })
         }
-        const s = event.data.object
+        const s = event.data?.object
         if (
-            event.livemode !== false ||
-            s.livemode !== false ||
+            event.livemode !== live ||
+            !matchesMode(s) ||
             event.type !== 'checkout.session.completed' ||
             s.metadata?.pyrobots !== scope ||
             s.payment_status !== 'paid' ||
@@ -103,7 +114,7 @@ function payments(db, cfg, secrets, deliver, stripe = new Stripe(secrets.key)) {
                 notify = () =>
                     deliver(school.email, school.license, owner, Number(school.expires_at))
             }
-            await repository.recordPayment(db, kind, cents)
+            await repository.recordPayment(db, kind, cents, !live)
         })
         if (notify)
             try {

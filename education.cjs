@@ -20,7 +20,7 @@ async function mail(email, code, owner, license = false) {
                       'Organizer and student access expires on ' +
                           new Date(license).toUTCString() +
                           '. Renew under Profile → Education for $20 per year.',
-                      'Local preview checkout. No money was charged.',
+                      ...(require('./config.cjs').production ? [] : ['Test checkout. No money was charged.']),
                   ]
                 : [
                       'Your Py-Robots Education verification code is ' + code,

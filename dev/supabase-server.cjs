@@ -59,7 +59,7 @@ async function main() {
         auth,
         undefined,
         undefined,
-        require('../stripe-sandbox.cjs').localSettings(),
+        require('../stripe-payments.cjs').localSettings(),
     )
     if (!server.listening) await once(server, 'listening')
     const migrations = await versions()

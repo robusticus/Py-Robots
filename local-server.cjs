@@ -29,10 +29,10 @@ async function startServer(database, auth, modelDelivery, schoolDelivery, stripe
         }))
     await require('./replay-store.cjs').initialize(db)
     const simulations = require('./simulation-usage.cjs')(db)
+    if (production) stripe = require('./stripe-payments.cjs').settings(process.env, true)
     const payments =
-        !production &&
         stripe &&
-        require('./stripe-sandbox.cjs').payments(
+        require('./stripe-payments.cjs').payments(
             db,
             cfg,
             stripe,
@@ -206,7 +206,7 @@ async function startServer(database, auth, modelDelivery, schoolDelivery, stripe
                 if (payments && file === 'index.html')
                     bytes = bytes.replace(
                         '<script data-auth=',
-                        '<script data-stripe="sandbox" data-auth=',
+                        production ? '<script data-stripe="live" data-auth=' : '<script data-stripe="sandbox" data-auth=',
                     )
                 res.writeHead(200, {
                     'Content-Type': type + (file.endsWith('.png') ? '' : '; charset=utf-8'),

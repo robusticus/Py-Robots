@@ -31,7 +31,7 @@ module.exports = {
     },
     recordPayment(db, ...params) {
         return db
-            .prepare('INSERT INTO support_events(kind,cents,simulated) VALUES(?,?,true)')
+            .prepare('INSERT INTO support_events(kind,cents,simulated) VALUES(?,?,?)')
             .run(...params)
     },
 }

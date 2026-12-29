@@ -31,7 +31,7 @@ async function main() {
     if (env.PYROBOTS_ENV !== 'staging') throw Error('Expected PYROBOTS_ENV=staging.')
     const cfg = require('../config.cjs')
     console.log('Staging application mail: ' + (cfg.resend ? 'Resend' : 'Mailpit'))
-    const stripe = require('../stripe-sandbox.cjs').settings(settings)
+    const stripe = require('../stripe-payments.cjs').settings(settings)
     for (const dir of new Set([directory, root])) {
         const file = path.join(dir, '.env.production')
         if (!fs.existsSync(file)) continue

@@ -10,11 +10,12 @@ function config(env = process.env) {
         throw Error('Invalid environment')
     const production = mode === 'production'
     const staging = mode === 'staging'
-    const resend = Boolean(staging && env.PYROBOTS_RESEND_API_KEY &&
+    require('./stripe-payments.cjs').settings(env, production)
+    const resend = production || Boolean(staging && env.PYROBOTS_RESEND_API_KEY &&
         env.PYROBOTS_RESEND_API_KEY !== 're_REPLACE_ME')
-    if (resend && (!/^re_[a-zA-Z0-9_-]{16,}$/.test(env.PYROBOTS_RESEND_API_KEY) ||
+    if (resend && (env.PYROBOTS_RESEND_API_KEY === 're_REPLACE_ME' || !/^re_[a-zA-Z0-9_-]{16,}$/.test(env.PYROBOTS_RESEND_API_KEY) ||
         !/^[a-z0-9._+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(env.PYROBOTS_MAIL_FROM || '')))
-        throw Error('Check the staging Resend key and sender address.')
+        throw Error('Check the Resend key and sender address.')
     if ((production || staging) && env.PYROBOTS_MIGRATION_URL)
         throw Error('Keep operator credentials outside the web process.')
     if (
@@ -89,7 +90,7 @@ function config(env = process.env) {
         for (const key of [
             'PYROBOTS_SUPABASE_KEY',
             'PYROBOTS_SERVICE_KEY',
-            'PYROBOTS_MAIL_TOKEN',
+            'PYROBOTS_RESEND_API_KEY',
             'PYROBOTS_MAIL_FROM',
             'PYROBOTS_REPLAY_DIR',
         ])
@@ -107,9 +108,7 @@ function config(env = process.env) {
                 ? https('PYROBOTS_SUPABASE_URL').origin
                 : 'http://127.0.0.1:54321',
         resend,
-        mailUrl: resend ? 'https://api.resend.com/emails' : production
-            ? https('PYROBOTS_MAIL_URL').href
-            : 'http://127.0.0.1:54324/api/v1/send',
+        mailUrl: resend ? 'https://api.resend.com/emails' : 'http://127.0.0.1:54324/api/v1/send',
         guest(req) {
             // The production loopback proxy must overwrite X-Real-IP, never append to it.
             const ip = production ? req.headers['x-real-ip'] : req.socket.remoteAddress

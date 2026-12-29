@@ -22760,14 +22760,14 @@ void main() {
             ).revision)
     }
     const production = document.currentScript?.dataset.env === 'production'
-    const stripeSandbox = document.currentScript?.dataset.stripe === 'sandbox'
+    const stripeEnabled = document.currentScript?.dataset.stripe === (production ? 'live' : 'sandbox')
     async function checkout(kind, cents) {
         const { url } = await St('checkout', { kind, cents })
         location.assign(url)
     }
     async function checkoutReturn() {
         const id = new URLSearchParams(location.search).get('checkout')
-        if (!stripeSandbox || !id) return
+        if (!stripeEnabled || !id) return
         history.replaceState(null, '', location.pathname + location.hash)
         if (id === 'cancel') return en('Checkout canceled.')
         try {
@@ -22776,7 +22776,7 @@ void main() {
                 if (result.paid) {
                     _l(await St('me'))
                     if (result.kind === 'education') Ki()
-                    return en('Stripe test payment confirmed.')
+                    return en(production ? 'Payment confirmed.' : 'Stripe test payment confirmed.')
                 }
                 await new Promise(resolve => setTimeout(resolve, 1000))
             }
@@ -23078,7 +23078,7 @@ void main() {
             )
             return
         }
-        if (production && (renew || (!Le.studentOf && !Le.school?.paid))) {
+        if (production && !stripeEnabled && (renew || (!Le.studentOf && !Le.school?.paid))) {
             wt('<h2>Education</h2><p>School checkout is currently unavailable.</p>' +
                 (!Le.school && !Le.studentOf ? we('redeem', 'Redeem a key') : '') + Zn())
             return
@@ -23130,9 +23130,9 @@ void main() {
                         ? 'Renew for 365 days starting today. Your students keep their seats.'
                         : 'Email verified. Unlock organizer premium and up to 100 student licenses for $20 per year.') +
                     '</p>' + paymentNotice(),
-                stripeSandbox ? 'Test $20 checkout' : 'Simulate $20 payment',
+                production ? 'Continue to Stripe · $20' : stripeEnabled ? 'Test $20 checkout' : 'Simulate $20 payment',
                 async () => {
-                    if (stripeSandbox) return checkout('education', 2000)
+                    if (stripeEnabled) return checkout('education', 2000)
                     const result = await St('demo-school-payment', { cents: 2000, renewFrom: Le.educationUntil })
                     Bo(result)
                     Ki()
@@ -23909,7 +23909,7 @@ void main() {
         if (donationLocked()) event.preventDefault()
     })
     function ns(i = false) {
-        if (production) {
+        if (production && !stripeEnabled) {
             if (!i) wt('<h2>Support Py-Robots</h2><p>Payments are currently unavailable.</p>' + Zn())
             return
         }
@@ -23944,7 +23944,7 @@ void main() {
         }
     }
     function Ih(i = 10) {
-        if (production) return ns()
+        if (production && !stripeEnabled) return ns()
         clearInterval(Ln)
         let e = [2, 5, 10, 20]
         wt(`<form><h2>Choose a donation</h2>
@@ -23967,7 +23967,7 @@ void main() {
             ;((n.disabled = c !== 'custom'),
                 (o.hidden = n.disabled),
                 n.disabled || n.focus(),
-                (s.textContent = Le ? stripeSandbox ? 'Continue to Stripe test checkout' : 'Simulate annual donation' : 'Continue'))
+                (s.textContent = Le ? production ? 'Continue to Stripe' : stripeEnabled ? 'Continue to Stripe test checkout' : 'Simulate annual donation' : 'Continue'))
         }
         for (let c of r) c.onclick = () => a(c.value)
         ;(e.includes(i) || (n.value = i),
@@ -24000,7 +24000,7 @@ void main() {
                 }
                 s.disabled = true
                 try {
-                    if (stripeSandbox) return await checkout('donation', h)
+                    if (stripeEnabled) return await checkout('donation', h)
                     let d = await St('demo-support', { cents: h })
                     ;(syncMembership(d),
                         (ts = false),

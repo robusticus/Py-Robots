@@ -1,6 +1,6 @@
 // Exercise signed sandbox deliveries, private admin actions and clean founder import without external services.
 const assert = require('node:assert/strict')
-const { settings, payments } = require('../stripe-sandbox.cjs')
+const { settings, payments } = require('../stripe-payments.cjs')
 const manage = require('../account-admin.cjs')
 const founder = require('../dev/founder.cjs')
 async function test() {

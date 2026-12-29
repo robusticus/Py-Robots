@@ -1,4 +1,4 @@
-// Translate the app's Mailpit envelope only for staging with Resend enabled.
+// Translate the app's Mailpit envelope for Resend in production and configured staging.
 const cfg = require('./config.cjs')
 module.exports = function deliver(url, options) {
     if (cfg.resend) {
@@ -16,7 +16,7 @@ module.exports = function deliver(url, options) {
                 from: message.From.Name + ' <' + process.env.PYROBOTS_MAIL_FROM + '>',
                 to: addresses(message.To),
                 reply_to: addresses(message.ReplyTo),
-                subject: '[Staging] ' + message.Subject,
+                subject: cfg.staging ? '[Staging] ' + message.Subject : message.Subject,
                 text: message.Text,
                 html: message.HTML,
                 attachments: message.Attachments?.map(file => ({
@@ -28,12 +28,5 @@ module.exports = function deliver(url, options) {
             }),
         })
     }
-    if (!cfg.production) return fetch(url, options)
-    const message = JSON.parse(options.body)
-    message.From.Email = process.env.PYROBOTS_MAIL_FROM
-    return fetch(cfg.mailUrl, {
-        ...options,
-        headers: { ...options.headers, Authorization: 'Bearer ' + process.env.PYROBOTS_MAIL_TOKEN },
-        body: JSON.stringify(message),
-    })
+    return fetch(url, options)
 }
