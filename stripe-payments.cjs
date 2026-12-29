@@ -8,8 +8,8 @@ function settings(env, live = false) {
     const signing = env.PYROBOTS_STRIPE_WEBHOOK_SECRET
     if (!live && (!key || key === 'sk_test_REPLACE_ME') && (!signing || signing === 'whsec_REPLACE_ME'))
         return null
-    const pattern = live ? /^sk_live_[A-Za-z0-9]{12,}$/ : /^sk_test_[A-Za-z0-9]{12,}$/
-    if (!pattern.test(key) || !/^whsec_[A-Za-z0-9]{12,}$/.test(signing))
+    const pattern = live ? /^(?:sk|rk)_live_[A-Za-z0-9]{12,}$/ : /^(?:sk|rk)_test_[A-Za-z0-9]{12,}$/
+    if (typeof key !== 'string' || typeof signing !== 'string' || !pattern.test(key) || !/^whsec_[A-Za-z0-9]{12,}$/.test(signing))
         throw Error(live
             ? 'Production requires a live Stripe secret key and endpoint signing secret.'
             : 'Set both Stripe sandbox keys. Live keys are forbidden.')

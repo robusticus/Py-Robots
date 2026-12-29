@@ -92,7 +92,8 @@ always uses Mailpit. Production requires Resend and omits the staging prefix.</p
 <h2>Stripe sandbox</h2>
 <p>Use <code>.env.local</code> for development and <code>.env.staging</code> for staging. Copy the corresponding
 example file if needed. Keep both Stripe placeholders unchanged for offline simulated
-payments. To test Stripe, put the sandbox secret key in <code>PYROBOTS_STRIPE_SECRET_KEY</code>.
+payments. To test Stripe, set <code>PYROBOTS_STRIPE_SECRET_KEY</code> to a restricted sandbox key
+(<code>rk_test_</code>) or a standard sandbox key (<code>sk_test_</code>).
 From a Stripe CLI session authenticated to that sandbox run one listener per environment.</p>
 <pre><code class="language-sh">stripe listen --events checkout.session.completed --forward-to http://127.0.0.1:8794/api/stripe-webhook
 stripe listen --events checkout.session.completed --forward-to http://127.0.0.1:8795/api/stripe-webhook
@@ -111,7 +112,8 @@ Keep production Supabase, Resend and Stripe credentials separate from staging.</
 <li>Set <code>PYROBOTS_RESEND_API_KEY</code> to a production sending key and
 <code>PYROBOTS_MAIL_FROM</code> to a sender on its verified domain. Configure Auth SMTP
 and recovery redirects separately in production Supabase.</li>
-<li>Set <code>PYROBOTS_STRIPE_SECRET_KEY</code> to the live server key. In Stripe live mode,
+<li>Set <code>PYROBOTS_STRIPE_SECRET_KEY</code> to a restricted live key (<code>rk_live_</code>) with
+Checkout Sessions write access or a standard live key (<code>sk_live_</code>). In Stripe live mode,
 register <code>/api/stripe-webhook</code> on that HTTPS origin for <code>checkout.session.completed</code>.
 Put that endpoint&#39;s signing secret in <code>PYROBOTS_STRIPE_WEBHOOK_SECRET</code>.
 Preserve the raw request body and Stripe-Signature header through the proxy.</li>

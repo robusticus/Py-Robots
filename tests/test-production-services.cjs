@@ -19,6 +19,23 @@ const live = {
     PYROBOTS_MAIL_FROM: 'support@example.com',
 }
 
+test('Stripe server keys stay in their environment and require a signing secret', () => {
+    for (const production of [false, true]) {
+        const mode = production ? 'live' : 'test'
+        const other = production ? 'test' : 'live'
+        const key = prefix => prefix + '_' + 'x'.repeat(24)
+        const credentials = prefix => ({ ...live, PYROBOTS_STRIPE_SECRET_KEY: key(prefix) })
+        for (const type of ['sk', 'rk']) {
+            const prefix = type + '_' + mode
+            assert.equal(settings(credentials(prefix), production).key, key(prefix))
+            assert.throws(() => settings(credentials(type + '_' + other), production))
+            assert.throws(() => settings({ ...credentials(prefix), PYROBOTS_STRIPE_WEBHOOK_SECRET: '' }, production))
+        }
+        assert.throws(() => settings(credentials('pk_' + mode), production))
+        assert.throws(() => settings({ ...live, PYROBOTS_STRIPE_SECRET_KEY: 'rk_' + mode + '_short' }, production))
+    }
+})
+
 test('production Resend sends unprefixed education mail through the fixed API endpoint', async t => {
     const previous = process.env
     process.env = { ...previous, ...live }
@@ -40,8 +57,8 @@ test('only matching, signed, paid Stripe sessions can grant access once', async 
     const db = await require('../db/connection.cjs').openPostgres()
     t.after(() => db.close())
     const send = (status, data) => ({ status, data })
-    const prod = settings(live, true)
-    const sandbox = { key: 'sk_test_' + 'x'.repeat(24), signing: 'whsec_' + 'y'.repeat(24) }
+    const prod = settings({ ...live, PYROBOTS_STRIPE_SECRET_KEY: 'rk_live_' + 'x'.repeat(24) }, true)
+    const sandbox = { key: 'rk_test_' + 'x'.repeat(24), signing: 'whsec_' + 'y'.repeat(24) }
     assert.throws(() => payments(db, { staging: true }, prod))
     assert.throws(() => payments(db, { production: true }, sandbox))
     for (const production of [false, true]) {
