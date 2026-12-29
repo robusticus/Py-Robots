@@ -29,6 +29,8 @@ function localAuth(key, serviceKey) {
             throw new AuthError('Supabase Auth is unavailable.')
         })
         const result = await response.json().catch(() => ({}))
+        if (admin && method === 'DELETE' && response.status === 404 && result.error_code === 'user_not_found')
+            return {}
         if (response.status === 429) throw new AuthError('Please wait a minute and try again.')
         if (!response.ok) {
             if (result.error_code === 'user_already_exists' || result.error_code === 'email_exists')
@@ -42,6 +44,10 @@ function localAuth(key, serviceKey) {
         return result
     }
     return {
+        async deleteAccount(id) {
+            if (!serviceKey || !/^[a-f0-9-]{36}$/i.test(id)) throw new AuthError('Invalid deletion request.')
+            await request('admin/users/' + id, { should_soft_delete: false }, null, 'DELETE')
+        },
         async updateAccount(id, changes) {
             if (!serviceKey) throw new AuthError('Account changes are unavailable.')
             const user = await request('admin/users/' + id, changes, null, 'PUT')

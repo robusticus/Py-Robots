@@ -94,6 +94,7 @@ async function startServer(database, auth, modelDelivery, schoolDelivery, stripe
     const ops = require('./operations.cjs')(db)
     const attemptsByFlow = { signIn: [], recovery: [], settings: [] }
     const security = auth && require('./account-security.cjs')(db, auth, port)
+    const deletion = require('./account-deletion.cjs')(db, auth)
     const securityRoutes = [
         'api/change-password',
         'api/change-email',
@@ -294,6 +295,7 @@ async function startServer(database, auth, modelDelivery, schoolDelivery, stripe
                     ? await repository.byEmail(db, name)
                     : await repository.byName(db, name)
                 const row = matches.length === 1 ? matches[0] : null
+                let accountRef = row?.deletion_ref
                 if (row?.banned) return send(403, { error: 'Account unavailable.' })
                 const legacy = !auth || (file === 'api/login' && row && !row.auth_id)
                 const salt = legacy ? row?.salt || randomBytes(16).toString('hex') : null
@@ -321,7 +323,7 @@ async function startServer(database, auth, modelDelivery, schoolDelivery, stripe
                     }
                     try {
                         await db.transaction(async () => {
-                            await repository.create(db, name, salt, digest, email)
+                            accountRef = (await repository.create(db, name, salt, digest, email)).deletion_ref
                             await repository.acceptEula(db, name, EULA_VERSION, now)
                             if (school && !(await community.claimSeat(name, school.owner))) {
                                 throw Error('All student licenses are in use.')
@@ -349,7 +351,8 @@ async function startServer(database, auth, modelDelivery, schoolDelivery, stripe
                 }
                 const token = randomBytes(32).toString('hex')
                 await repository.expireSessions(db, now)
-                await repository.startSession(db, hash(token), row?.name || name, now + 86400000)
+                const session = await repository.startSession(db, hash(token), row?.name || name, now + 86400000, accountRef)
+                if (!session.changes) return invalidLogin()
                 return send(200, { ...(await profile(row?.name || name)), token })
             }
             if (file === 'api/leaderboard') return send(200, await community.leaderboard(input))
@@ -468,6 +471,8 @@ async function startServer(database, auth, modelDelivery, schoolDelivery, stripe
                 const more = items.length > 20
                 return send(200, { items: items.slice(0,20), next: more ? items[19].name : null })
             }
+            if (file === 'api/admin-delete-player')
+                return await deletion.erase(name, input, send)
             if (file === 'api/admin-player')
                 return await require('./account-admin.cjs')(db, name, input, send)
             if (payments && file === 'api/checkout')
@@ -597,6 +602,7 @@ async function startServer(database, auth, modelDelivery, schoolDelivery, stripe
         }
     })
     server.on('close', cleanup.close)
+    server.on('close', deletion.close)
     server.on('close', ops.close)
     if (retries) server.on('close', () => clearInterval(retries))
     return server.listen(port, '127.0.0.1')

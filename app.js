@@ -25195,6 +25195,43 @@ void main() {
             clearTimeout(timer)
             observer?.disconnect()
         }
+        function confirmDeletion(output, row) {
+            output.innerHTML = '<form class="delete-player"><h3>Delete ' + Ye(row.name) + ' permanently?</h3>' +
+                '<p>This removes sign-in, email history, API keys, robots, versions, models, comments and affected replays. ' +
+                'Tournament entries are withdrawn. Unplayed events hosted by this player are cancelled. Completed results are anonymized.</p>' +
+                '<p>Deleting a school organizer ends access for all seats on that license. Billing records are retained without the player link.</p>' +
+                '<p>Confirm the request through the account’s verified email or an authenticated account recovery process. A username alone is insufficient.</p>' +
+                '<label class="eula-check"><input type="checkbox" required name="verified">' +
+                '<span>I verified the account owner’s identity and their request to delete this account.</span></label>' +
+                '<label>Type <b>' + Ye(row.name) + '</b> to confirm<input name="confirmation" required autocomplete="off" spellcheck="false"></label>' +
+                '<p role="alert"></p><div class="actions"><button type="button">Cancel</button>' +
+                '<button type="submit" class="danger" disabled>Delete permanently</button></div></form>'
+            const form = output.querySelector('form')
+            const cancel = form.querySelector('[type=button]')
+            const submit = form.querySelector('[type=submit]')
+            const { verified, confirmation } = form.elements
+            const ready = () => verified.checked && confirmation.value === row.name
+            form.oninput = () => { submit.disabled = !ready() }
+            cancel.onclick = () => render(output, row)
+            form.onsubmit = async event => {
+                event.preventDefault()
+                if (!ready() || submit.disabled) return
+                submit.disabled = cancel.disabled = verified.disabled = confirmation.disabled = true
+                try {
+                    const result = await St('admin-delete-player', {
+                        player: row.name, ref: row.deletion_ref,
+                        confirmation: confirmation.value, verified: verified.checked,
+                    })
+                    if (view.isConnected) search(0)
+                    en(result.pending ? 'Account deleted. External cleanup queued for retry.' : 'Account deleted.')
+                } catch (error) {
+                    form.querySelector('[role=alert]').textContent = error.message
+                    cancel.disabled = verified.disabled = confirmation.disabled = false
+                    verified.checked = false
+                }
+            }
+            verified.focus()
+        }
         function render(output, row) {
             output.innerHTML = '<p><b>' + Ye(row.name) + '</b> · ' + (row.model_admin ? 'Admin' : 'Player') +
                 (row.banned ? ' · Banned' : ' · Active') + ' · Premium ' +
@@ -25225,6 +25262,14 @@ void main() {
                     }
                 }
                 output.lastElementChild.append(button)
+            }
+            if (!row.model_admin && row.name !== Le.name) {
+                const remove = document.createElement('button')
+                remove.type = 'button'
+                remove.className = 'danger'
+                remove.textContent = 'Delete account'
+                remove.onclick = () => confirmDeletion(output, row)
+                output.lastElementChild.append(remove)
             }
             output.insertAdjacentHTML('beforeend', '<div role="alert"></div>')
         }

@@ -448,14 +448,17 @@ module.exports = async function agents(
                 }
                 const objectKey = await store.put(id, gzipSync(JSON.stringify(data)))
                 try {
-                    await repository.saveRun(
+                    const saved = await repository.saveRun(
                         db,
                         id,
                         name,
                         created,
                         JSON.stringify(summary),
                         objectKey,
+                        hash,
+                        name,
                     )
+                    if (!saved.changes) throw Error('Access revoked')
                 } catch (error) {
                     await removeObjects([{ object_key: objectKey }])
                     throw error

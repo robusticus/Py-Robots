@@ -86,7 +86,7 @@ function payments(db, cfg, secrets, deliver, stripe = new Stripe(secrets.key)) {
         let notify
         await db.transaction(async () => {
             const order = await repository.markPaid(db, s.id, s.amount_total)
-            if (!order) return
+            if (!order?.owner) return
             const { owner, kind, cents } = order
             const year = 365 * 86400000
             if (kind === 'donation') {

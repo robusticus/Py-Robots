@@ -31,13 +31,13 @@ module.exports = {
     byEmail(db, ...params) {
         return db
             .prepare(
-                'SELECT name,email,auth_id,salt,digest,banned FROM users WHERE lower(email)=lower(?) LIMIT 2',
+                'SELECT name,email,auth_id,salt,digest,banned,deletion_ref FROM users WHERE lower(email)=lower(?) LIMIT 2',
             )
             .all(...params)
     },
     byName(db, ...params) {
         return db
-            .prepare('SELECT name,email,auth_id,salt,digest,banned FROM users WHERE name=?')
+            .prepare('SELECT name,email,auth_id,salt,digest,banned,deletion_ref FROM users WHERE name=?')
             .all(...params)
     },
     emailInUse(db, ...params) {
@@ -52,8 +52,8 @@ module.exports = {
     },
     create(db, ...params) {
         return db
-            .prepare('INSERT INTO users(name,salt,digest,email) VALUES (?,?,?,?)')
-            .run(...params)
+            .prepare('INSERT INTO users(name,salt,digest,email) VALUES (?,?,?,?) RETURNING deletion_ref')
+            .get(...params)
     },
     acceptEula(db, ...params) {
         return db
@@ -66,8 +66,9 @@ module.exports = {
     expireSessions(db, ...params) {
         return db.prepare('DELETE FROM sessions WHERE expires<=?').run(...params)
     },
-    startSession(db, ...params) {
-        return db.prepare('INSERT INTO sessions VALUES (?,?,?)').run(...params)
+    startSession(db, digest, name, expires, ref) {
+        return db.prepare(`INSERT INTO sessions SELECT ?,name::text,? FROM users
+            WHERE name=? AND deletion_ref=?::uuid AND NOT banned FOR SHARE`).run(digest, expires, name, ref)
     },
     sessionOwner(db, ...params) {
         return db

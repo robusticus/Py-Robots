@@ -265,6 +265,26 @@ the email links and migration on temporary accounts. Allow one minute
 between runs for the local authentication rate limit. The standalone
 `node local-server.cjs` preview still uses its own local passwords.
 
+### Account deletion
+
+Use **Profile → Admin → User Management** for verified deletion requests.
+Confirm the requester controls the account through a trusted channel before
+proceeding. The contact form accepts a user-supplied reply address. A message
+from that form alone does not prove ownership. Never request a password or
+recovery token. The checkbox records the operator's confirmation in the request.
+
+Select **Delete account**, review the consequences, check the verification
+box and type the exact username. Administrators are protected. Resolve active
+tournaments first. Deleting a school organizer revokes the associated seats.
+Unplayed hosted events are cancelled. Completed tournament results keep
+their scores with anonymized player labels. Affected recordings are removed.
+
+Migration 020 adds a restricted database operation and a persistent cleanup
+queue. The server retries pending Supabase Auth and replay object deletions
+every minute. Check the queue and server logs before confirming completion.
+Payment records are unlinked. Separately address retention in backups, mail,
+third-party billing records and any copies outside the service.
+
 ### Linux sandbox
 
 Arena matches, tournament rounds, MCP runs and Workshop syntax checks each

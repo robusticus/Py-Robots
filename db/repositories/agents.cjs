@@ -93,7 +93,9 @@ module.exports = {
     saveRun(db, ...params) {
         return db
             .prepare(
-                'INSERT INTO agent_runs (id,owner,created,summary,object_key) VALUES(?,?,?,?,?)',
+                `INSERT INTO agent_runs (id,owner,created,summary,object_key)
+                 SELECT ?,?,?,?,? FROM users u JOIN agent_keys k ON k.owner=u.name::text
+                 WHERE k.digest=? AND k.owner=? AND NOT u.banned FOR SHARE OF u`,
             )
             .run(...params)
     },

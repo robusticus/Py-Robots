@@ -29,6 +29,7 @@ const tables = {
     admin_alerts: 'rid',
     support_events: 'ri',
     sandbox_orders: 'riw',
+    deletion_cleanup: 'rd',
 }
 const privileges = { r: 'SELECT', i: 'INSERT', w: 'UPDATE', d: 'DELETE' }
 async function applyGrants(client) {
@@ -49,6 +50,9 @@ async function applyGrants(client) {
               UPDATE(email,auth_id,salt,digest,watched,donation,"donationUntil",garage,revision,model_admin,banned,premium_override)
               ON public.users TO pyrobots_app;
         REVOKE ALL ON FUNCTION public.record_account_email() FROM ${revoke};
+        REVOKE ALL ON FUNCTION public.erase_player(text,text,uuid) FROM ${revoke};
+        GRANT EXECUTE ON FUNCTION public.erase_player(text,text,uuid) TO pyrobots_app;
+        GRANT UPDATE(retry_at) ON public.deletion_cleanup TO pyrobots_app;
     `)
     // Only sequences owned by game tables, never unrelated public sequences.
     const sequences = await client.query(

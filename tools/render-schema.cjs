@@ -9,7 +9,7 @@ const groups = {
         'arena_matches arena_comments agent_runs agent_notes agent_keys agent_usage',
     Tournaments: 'cups entries invites results unfinished cup_errors',
     'Support and education': 'schools seats sandbox_orders support_events',
-    Operations: 'admin_alerts schema_migrations',
+    Operations: 'admin_alerts deletion_cleanup schema_migrations',
 }
 async function main() {
     const db = await openPostgres()
