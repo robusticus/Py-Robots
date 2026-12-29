@@ -34,6 +34,27 @@ async function test(db) {
             await new Promise((r) => setTimeout(r, 100))
         }
     }
+    // Preview services can probe metadata and image size before fetching the PNG.
+    for (const path of ['/', '/robots.txt', '/social-card.png']) {
+        const head = await fetch(origin + path, { method: 'HEAD' })
+        const get = await fetch(origin + path)
+        assert.equal(head.status, 200)
+        assert.equal(get.status, 200)
+        assert.equal(head.headers.get('content-type'), get.headers.get('content-type'))
+        assert.equal(await head.text(), '')
+        const bytes = Buffer.from(await get.arrayBuffer())
+        assert.equal(head.headers.get('content-length'), String(bytes.length))
+        if (path === '/') {
+            assert(bytes.toString().includes('property="og:image" content="' + origin + '/social-card.png"'))
+        } else if (path === '/robots.txt') {
+            assert.match(bytes.toString(), /User-agent: \*/)
+            assert.doesNotMatch(bytes.toString(), /Disallow: \/$/m)
+        } else {
+            assert.equal(head.headers.get('content-type'), 'image/png')
+            assert.equal(bytes.readUInt32BE(16), 1200)
+            assert.equal(bytes.readUInt32BE(20), 630)
+        }
+    }
     const profile = {
         name: 'TestUser',
         password: require('node:crypto').randomBytes(16).toString('hex'),

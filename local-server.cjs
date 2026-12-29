@@ -176,7 +176,19 @@ async function startServer(database, auth, modelDelivery, schoolDelivery, stripe
                 })
                 return res.end(bytes)
             }
-            if (req.method === 'GET' && files.includes(file)) {
+            // Link preview crawlers may check the image headers before downloading it.
+            const readOnly = req.method === 'GET' || req.method === 'HEAD'
+            if (readOnly && file === 'robots.txt') {
+                const policy = cfg.staging
+                    ? 'User-agent: *\nDisallow: /\n'
+                    : 'User-agent: *\nDisallow: /api/\nDisallow: /mcp\n'
+                res.writeHead(200, {
+                    'Content-Type': 'text/plain; charset=utf-8',
+                    'Content-Length': Buffer.byteLength(policy),
+                })
+                return res.end(req.method === 'HEAD' ? undefined : policy)
+            }
+            if (readOnly && files.includes(file)) {
                 const type = {
                     '.html': 'text/html',
                     '.css': 'text/css',
@@ -212,8 +224,9 @@ async function startServer(database, auth, modelDelivery, schoolDelivery, stripe
                     )
                 res.writeHead(200, {
                     'Content-Type': type + (file.endsWith('.png') ? '' : '; charset=utf-8'),
+                    'Content-Length': Buffer.byteLength(bytes),
                 })
-                res.end(bytes)
+                res.end(req.method === 'HEAD' ? undefined : bytes)
                 return
             }
             const mcp = file === 'mcp'

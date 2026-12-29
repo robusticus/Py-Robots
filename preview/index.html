@@ -1,6 +1,7 @@
 <!doctype html>
 <!-- Load the game shell, shared navigation and dialogs before the web app starts. -->
 <html lang="en">
+<head>
     <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>Py-Robots • Garage</title>
     <meta
@@ -15,6 +16,7 @@
     />
     <meta property="og:url" content="__PUBLIC_BASE_URL__/" />
     <meta property="og:image" content="__PUBLIC_BASE_URL__/social-card.png" />
+    <meta property="og:image:type" content="image/png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta
@@ -28,6 +30,8 @@
     <meta name="twitter:image:alt" content="Baddie on the Py-Robots display platform." />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="stylesheet" href="style.css" />
+</head>
+<body>
     <header>
         <div class="brand-block">
             <a class="brand" href="#garage">
@@ -59,4 +63,5 @@
     <div role="status" id="toast"></div>
     <script src="demo.js"></script>
     <script src="app.js"></script>
+</body>
 </html>
